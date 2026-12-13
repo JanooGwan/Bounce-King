@@ -1,8 +1,8 @@
 # Bounce King · 하늘 원정
 
-하늘 위 신전을 오르는 2.5D 플랫폼 게임이다. 공이 발판에 닿으면 자동으로 튀어 오른다. 공중에서 한 번 더 점프해 별을 모으고 깃발이 있는 발판에 착지하자. 화면 아래로 떨어지거나 빨간 가시에 닿으면 같은 코스에서 즉시 재도전할 수 있다.
+새벽 성채에서 일식의 제단까지 오르는 2.5D 플랫폼 게임이다. 공이 발판에 닿으면 자동으로 튀어 오른다. 공중에서 한 번 더 점프해 별을 모으고 깃발이 있는 발판에 착지하자. 화면 아래로 떨어지거나 빨간 가시에 닿으면 같은 코스에서 즉시 재도전할 수 있다.
 
-<img src="docs/home.png" width="240" alt="시작 화면"> <img src="docs/play.png" width="240" alt="구름 초원"> <img src="docs/night.png" width="240" alt="달빛 탑">
+<img src="docs/home.png" width="240" alt="시작 화면"> <img src="docs/play.png" width="240" alt="새벽 성채"> <img src="docs/night.png" width="240" alt="달빛 탑">
 
 ## 실행
 
@@ -30,22 +30,22 @@
 
 ## 코스와 기록
 
-구름 초원, 벚꽃 노을, 비취 폭포, 달빛 탑, 오로라 빙하, 별의 왕국에 각각 10개 코스가 있다. 코스당 별은 3개이며, 별을 놓쳐도 완주하면 다음 코스가 열린다. 최고 별 수와 최단 시간은 각각 저장한다. 새 캠페인은 광고나 인터넷 연결을 기다리지 않는다.
+새벽 성채, 벚꽃 노을, 비취 폭포, 달빛 탑, 오로라 빙하, 일식의 제단에 각각 10개 코스가 있다. 코스당 별은 3개이며, 별을 놓쳐도 완주하면 다음 코스가 열린다. 최고 별 수와 최단 시간은 각각 저장한다. 새 캠페인은 광고나 인터넷 연결을 기다리지 않는다.
 
 Unity는 PlayerPrefs의 `BounceKing.Sky.v1`에, Windows 실행판은 `%LOCALAPPDATA%\BounceKing\sky-v1.txt`에 진행 상황을 저장한다. 두 실행판의 기록은 별개다.
 
 ## 3D 화면과 모바일 렌더링
 
-이동과 충돌은 한 평면에서 계산한다. [TempleModels.cs](Assets/Sky/TempleModels.cs)에서 공, 발판, 별, 가시와 기둥을 입체 메시로 만든다. [Temple.cs](Assets/Sky/Temple.cs)는 시선을 아래로 14도 기울인 직교 투영에 맞춰 물체를 배치한다. 먼 신전과 구름은 6개 월드의 배경 그림에 담고, 가까운 기둥과 다른 속도로 움직인다.
+이동과 충돌은 한 평면에서 계산한다. [TempleModels.cs](Assets/Sky/TempleModels.cs)에서 공, 발판, 별, 가시와 천구의 고리을 입체 메시로 만든다. [Temple.cs](Assets/Sky/Temple.cs)는 시선을 아래로 14도 기울인 직교 투영에 맞춰 물체를 배치한다. 지역마다 세로 파노라마를 따라 시점이 올라간다. 안개와 불씨는 원경과 다른 속도로 흐른다.
 
-- Unity에서는 [UnityTemple.cs](Assets/Sky/UnityTemple.cs)가 원경, 3D 물체, 조작 화면을 메시 3개로 묶는다. 빛과 반사를 정점 색상에 미리 계산하고 실시간 그림자, HDR, MSAA는 사용하지 않는다. 화면에서 멀어진 발판은 그리지 않는다.
+- Unity에서는 [UnityTemple.cs](Assets/Sky/UnityTemple.cs)가 원경, 3D 물체, 조작 화면을 메시 3개로 묶는다. 공 표면의 방향에 따라 지역별 반사 텍스처를 읽고 가까운 발판의 정점에만 공의 붉은빛과 푸른빛을 더한다. 실시간 그림자, HDR, MSAA는 사용하지 않는다. 화면에서 멀어진 발판은 그리지 않는다.
 - 모바일에서는 Unity가 보고한 메모리가 3,000MB 미만이면 30 FPS, 그 외에는 60 FPS를 목표로 한다. 실제 기기에서 검증할 때는 가시가 많은 후반 코스, 장시간 발열, 화면 안전 영역과 이동 중 동시 터치를 확인한다.
-- Windows 실행판의 [TempleRaster.cs](Tools/TempleRaster.cs)는 같은 삼각형을 CPU에서 깊이 검사하며 그린다. 기둥과 식물은 두 가장자리만 한 주기씩 그려 재사용한다. Windows에서 측정한 시간은 휴대폰의 GPU 성능과 별개다.
+- Windows 실행판의 [TempleRaster.cs](Tools/TempleRaster.cs)는 같은 삼각형을 CPU에서 깊이 검사하며 그린다. 월드가 바뀔 때 현재 지역의 원경만 화면 폭에 맞춰 저장하고, 공과 발판에 Unity와 같은 재질 좌표를 적용한다. Windows에서 측정한 시간은 휴대폰의 GPU 성능과 별개다.
 
 ## 수정과 검증
 
 - [Course.cs](Assets/Sky/Course.cs)의 경로에서 0~6은 왼쪽부터 오른쪽까지 점선 발판의 위치다. A~G는 같은 위치의 실선 발판이다. 예를 들어 `3D`에서는 중앙 점선 발판을 밟고 바로 위의 실선 발판을 옆으로 돌아 올라간다.
 - [Run.cs](Assets/Sky/Run.cs)는 초당 120번 물리 계산을 진행한다. [Game.cs](Assets/Sky/Game.cs)와 [View.cs](Assets/Sky/View.cs)는 Unity와 Windows에서 함께 사용한다.
 - [Check.cs](Tools/Check.cs)는 이동과 점프 입력으로 모든 코스에서 별 3개를 모아 완주하고, 낙사와 가시, 점프 충전, 재시도, 기록을 확인한다. [Smoke.cs](Tools/Smoke.cs)는 Windows에서 화면과 버튼을 검사한다.
-- [Art.cs](Tools/Art.cs)로 제목과 한글 조작 화면을 그린다. 수정한 뒤 맑은 고딕, Arial, Times New Roman이 설치된 Windows에서 `.\Tools\build.ps1 -Art`로 다시 만든다. 원경 이미지는 [TempleSkies.png](Assets/Resources/Sky/TempleSkies.png)에 있다.
+- [Art.cs](Tools/Art.cs)로 제목과 한글 조작 화면을 그린다. 수정한 뒤 맑은 고딕, Arial, Times New Roman이 설치된 Windows에서 `.\Tools\build.ps1 -Art`로 다시 만든다. 이때 [Materials.cs](Tools/Materials.cs)가 [첫 세 지역](Assets/Resources/Sky/TempleSkies.png)과 [뒤 세 지역](Assets/Resources/Sky/TempleDusk.png)의 풍경을 이용해 [공과 금속의 재질](Assets/Resources/Sky/Relics.png)도 다시 굽는다. [원경 생성 기록](docs/landscapes.md)을 참고한다.
 - `.\Tools\build.ps1 -ProfileFrames`로 540×960 화면을 180회 그려 프레임 간격과 갱신·그리기 시간을 측정한다. 실제 모니터 출력과 오디오 시간은 포함하지 않는다.

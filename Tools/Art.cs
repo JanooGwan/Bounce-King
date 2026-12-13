@@ -12,8 +12,7 @@ class Art
     static readonly Graphics g=Graphics.FromImage(sheet);
     static readonly StringBuilder index=new StringBuilder();
     static int x=3,y=3,row;
-    const string Ink="142E40", Gray="385164", Red="CB3529", Teal="0E4854", Gold="DE931E", White="FFFCF0";
-
+    const string Ink="F6F3E8", Gray="D7C9AB", Red="F3CB81", Teal="14232E", Gold="E8BC70", White="FFFCF0";
     static SolidBrush Brush(string color) { return new SolidBrush(ColorTranslator.FromHtml("#"+color)); }
 
     static void Begin(string key,int w,int h)
@@ -90,20 +89,22 @@ class Art
         Begin(key,w,h);
         using(var shape=new GraphicsPath())
         {
-            int d=2*radius;
-            shape.AddArc(2,2,d,d,180,90);
-            shape.AddArc(w-d-2,2,d,d,270,90);
-            shape.AddArc(w-d-2,h-d-2,d,d,0,90);
-            shape.AddArc(2,h-d-2,d,d,90,90);
-            shape.CloseFigure();
+            int d=radius;
+            shape.AddPolygon(Points(new[]{2+d,2,w-2,2,w-2,h-d-2,w-2-d,h-2,2,h-2,2,d+2}));
             using(var paint=new LinearGradientBrush(new Rectangle(0,0,w,h),
                 ColorTranslator.FromHtml("#"+top),ColorTranslator.FromHtml("#"+bottom),90f))
                 g.FillPath(paint,shape);
-            using(var border=new Pen(Color.FromArgb(225,189,107),3)) g.DrawPath(border,shape);
+            bool accent=key=="action" || key=="tileOn" || key=="jump";
+            using(var border=new Pen(accent?Color.FromArgb(255,232,202,145):Color.FromArgb(142,192,173,133),1.6f))
+                g.DrawPath(border,shape);
             if(key=="action")
             {
-                using(var inset=new Matrix((w-12f)/w,0,0,(h-12f)/h,6,6)) shape.Transform(inset);
-                using(var edge=new Pen(Color.FromArgb(155,236,212,158),1.4f)) g.DrawPath(edge,shape);
+                foreach(int v in new[]{42,w-42})
+                {
+                    Line(Gold,1,v-7,h/2,v,h/2-7,v+7,h/2,v,h/2+7,v-7,h/2);
+                    Line(Gold,1,v+8,h/2,v+36,h/2);
+                    Line(Gold,1,v-8,h/2,v-36,h/2);
+                }
             }
         }
     }
@@ -114,50 +115,102 @@ class Art
         using(var path=new GraphicsPath())
         using(var face=new FontFamily("Times New Roman"))
         {
-            path.AddString(word,face,1,100,new Point(0,0),StringFormat.GenericTypographic);
+            foreach(char letter in word)
+            {
+                float dx=path.PointCount==0?0:path.GetBounds().Right+10;
+                path.AddString(letter.ToString(),face,0,100,new PointF(dx,0),StringFormat.GenericTypographic);
+            }
             var bounds=path.GetBounds();
             float sx=w/bounds.Width,sy=h/bounds.Height;
             using(var m=new Matrix(sx,0,0,sy,12-bounds.X*sx,12-bounds.Y*sy))
                 path.Transform(m);
-            using(var shadow=new Pen(Color.FromArgb(31,48,61),14){LineJoin=LineJoin.Round})
+            using(var shadow=new Pen(Color.FromArgb(186,9,15,19),5){LineJoin=LineJoin.Round})
             {
-                g.TranslateTransform(0,7);
+                g.TranslateTransform(0,4);
                 g.DrawPath(shadow,path);
-                g.TranslateTransform(0,-7);
-                shadow.Width=11;
-                shadow.Color=Color.FromArgb(116,74,27);
-                g.DrawPath(shadow,path);
-                shadow.Width=7;
-                shadow.Color=Color.FromArgb(255,207,102);
+                g.TranslateTransform(0,-4);
+                shadow.Width=1.8f;
+                shadow.Color=Color.FromArgb(255,241,197);
                 g.DrawPath(shadow,path);
             }
-            using(var paint=new LinearGradientBrush(new Rectangle(0,0,w,h+16),
-                Color.White,Color.FromArgb(255,235,179),90f)) g.FillPath(paint,path);
+            using(var paint=new LinearGradientBrush(new Rectangle(0,10,w,h),
+                Color.FromArgb(255,252,229),Color.FromArgb(181,140,77),90f)) g.FillPath(paint,path);
         }
+    }
+
+    static void Fade(string key,bool top)
+    {
+        Begin(key,16,224);
+        using(var paint=new LinearGradientBrush(new Rectangle(0,-2,16,228),
+            Color.FromArgb(225,5,10,16),Color.FromArgb(0,5,10,16),top?90f:270f))
+            g.FillRectangle(paint,0,0,16,224);
+    }
+
+    // Pack effects in the unused area underneath the small second-row controls.
+    static void Effects()
+    {
+        int oldX=x,oldY=y,oldRow=row;
+        x=5; y=355; row=0;
+        foreach(string key in new[]{"ember","ice","shine","haze"})
+        {
+            bool fog=key=="haze";
+            int w=fog?512:160,h=160;
+            Begin(key,w,h);
+            Color tint=key=="ember"?Color.FromArgb(255,74,26):key=="ice"?Color.FromArgb(72,204,255):
+                fog?Color.FromArgb(209,215,218):Color.FromArgb(255,192,62);
+            for(int i=0;i<w;i++)
+            for(int j=0;j<h;j++)
+            {
+                double u=(2.0*i+1)/w-1,v=(2.0*j+1)/h-1;
+                double d=Math.Sqrt(u*u+v*v);
+                double intensity=Math.Pow(Math.Max(0,1-d),2);
+                if(fog)
+                {
+                    double a=0.5+0.18*Math.Sin(7*u+5*v)+0.17*Math.Sin(13*v-8*u+Math.Sin(31*u))
+                        +0.08*Math.Cos(37*v+Math.Cos(21*u))+0.04*Math.Sin(81*u+102*v);
+                    intensity*=a*0.54;
+                }
+                else if(key=="shine")
+                    intensity=0.59*intensity+0.38*Math.Exp(-58*Math.Abs(v))*Math.Max(0,1-d);
+                else
+                    intensity*=Math.Min(1,Math.Max(0,(d-0.32)*12))*0.95;
+                sheet.SetPixel(x-w-5+i,y+j,Color.FromArgb((int)(255*intensity),tint));
+            }
+        }
+        x=oldX; y=oldY; row=oldRow;
     }
 
     static void Main()
     {
+        Materials.Bake();
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        Title("BOUNCE",723,117);
-        Title("KING",528,129);
-        Block("ink",12,12,0,Ink);
+        Title("BOUNCE",700,106);
+        Title("KING",520,120);
+        Fade("top",true);
+        Fade("base",false);
+        Block("ink",12,12,0,"080F16");
         Block("red",12,12,0,Red);
-        Block("faint",12,12,0,"D4DAD9");
-        Block("mist",12,12,0,"FEFBF1");
-        Panel("action",440,80,14,"18636C","082738");
-        Panel("secondary",440,80,14,"FFFFFD","F6EDDE");
-        Panel("tile",200,100,14,"FFFFFF","F6F2E7");
-        Panel("tileOn",200,100,14,Teal,Ink);
-        Panel("control",130,90,20,"FFFFFF","F7EEDD");
-        Panel("down",130,90,20,"A2BAC5","56768B");
-        Panel("jump",130,90,20,"FA5E3C","A81725");
-        Panel("modal",460,490,22,"FFFEF6","F7F2E8");
-        Panel("option",175,72,12,"FFFFFF","F6EDDE");
-        Panel("ribbon",510,88,17,"FFFEF6","F8F3E5");
-        Panel("hint",400,54,20,"FFFEF6","F8F3E5");
-        Panel("soundBox",58,58,26,"FFFEF6","F8F3E5");
-        Panel("counter",190,58,26,"FFFEF6","F8F3E5");
+        Block("faint",12,12,0,"586064");
+        Block("mist",12,12,0,"0A1016");
+        Panel("action",440,80,11,"846332","472B18");
+        Panel("secondary",440,80,11,"1D2931","0B1017");
+        Panel("tile",200,100,9,"22303B","0B121B");
+        Panel("tileOn",200,100,9,"836439","382414");
+        Panel("control",90,90,15,"18232F","080D14");
+        Panel("down",90,90,15,"466C7C","203C4F");
+        Panel("jump",90,90,15,"AB382C","4D1116");
+        Panel("modal",460,490,18,"1B2630","090F16");
+        Panel("option",175,72,9,"27333C","101920");
+        Panel("ribbon",510,88,9,"111D27","080E15");
+        Panel("hint",400,54,8,"1B262F","0B1219");
+        Panel("soundBox",58,58,8,"19252E","0B131A");
+        Panel("counter",190,58,8,"19252E","0B131A");
+        Begin("rule",400,24);
+        Line(Gold,1,4,12,182,12);
+        Line(Gold,1,218,12,396,12);
+        Line(Gold,2,190,12,200,2,210,12,200,22,190,12);
+        Polygon(White,196,12,200,8,204,12,200,16);
+        Effects();
         Begin("move",100,32);
         foreach(int k in new[]{10,5})
         {
@@ -169,7 +222,7 @@ class Art
         foreach(string key in new[]{"star","empty"})
         {
             Begin(key,80,80);
-            Polygon(key=="star"?Gold:"D4DADB",40,1,52,26,80,30,60,50,65,78,40,64,15,78,20,50,0,30,28,26);
+            Polygon(key=="star"?Gold:"647079",40,1,52,26,80,30,60,50,65,78,40,64,15,78,20,50,0,30,28,26);
         }
         Begin("pause",52,52);
         Line(Ink,7,16,9,16,43);
@@ -186,8 +239,8 @@ class Art
         Begin("double",32,40);
         Line(White,8,4,17,16,5,28,17);
         Line(White,8,4,34,16,22,28,34);
-        Line(Gray,4,4,17,16,5,28,17);
-        Line(Gray,4,4,34,16,22,28,34);
+        Line(Teal,4,4,17,16,5,28,17);
+        Line(Teal,4,4,34,16,22,28,34);
         Begin("lock",42,50);
         using(var pen=new Pen(ColorTranslator.FromHtml("#849096"),4))
         {
@@ -205,7 +258,7 @@ class Art
         Polygon(Ink,6,24,16,24,32,10,32,54,16,40,6,40);
         Line(Ink,4,41,24,56,40);
         Line(Ink,4,56,24,41,40);
-        foreach(string s in new[]{"구름 초원","벚꽃 노을","비취 폭포","달빛 탑","오로라 빙하","별의 왕국",
+        foreach(string s in new[]{"새벽 성채","벚꽃 노을","비취 폭포","달빛 탑","오로라 빙하","일식의 제단",
             "코스 선택","다시 도전","잠시 멈춤","전체 완주","코스 완주","화면 밖으로 떨어졌어요","가시에 닿았어요","최고 기록","처음으로"})
             Text(s,s,32,Ink);
         foreach(string s in new[]{"시작하기","이어하기","다시 도전","다음 코스","계속하기","코스 선택"})

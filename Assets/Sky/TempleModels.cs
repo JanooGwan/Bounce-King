@@ -9,8 +9,9 @@ namespace Sky
     {
         public float X,Y,Z;
         public int Rgb;
-        public Point3(float x,float y,float z,int rgb)
-        { X=x; Y=y; Z=z; Rgb=rgb; }
+        public float U,V;
+        public Point3(float x,float y,float z,int rgb,float u=0.875f,float v=0.875f)
+        { X=x; Y=y; Z=z; Rgb=rgb; U=u; V=v; }
     }
 
     sealed class Model
@@ -18,7 +19,7 @@ namespace Sky
         public readonly List<Point3> Points=new List<Point3>();
         public readonly List<int> Indices=new List<int>();
         const float Tau=(float)(2*Math.PI);
-        const int Gold=0xEBB854, Pale=0xFFEB9C, Bronze=0x91602F;
+        const int Gold=0xDFB56F, Pale=0xFFF4CD, Bronze=0x694123;
         static float Sin(float a) { return (float)Math.Sin(a); }
         static float Cos(float a) { return (float)Math.Cos(a); }
 
@@ -30,9 +31,9 @@ namespace Sky
                 Channel((color&255)*key+spec*0.92f+Math.Max(0,1-key)*31);
         }
 
-        int V(float x,float y,float z,int c)
+        int V(float x,float y,float z,int c,float u=0.875f,float v=0.875f)
         {
-            Points.Add(new Point3(x,y,z,c));
+            Points.Add(new Point3(x,y,z,c,u,v));
             return Points.Count-1;
         }
 
@@ -48,10 +49,11 @@ namespace Sky
             float[] shade={0.58f,0.51f,0.52f,0.65f,0.85f,1,1.06f,0.85f};
             if(lid)
             {
-                int top=V(x,y,z,Light(color,1.24f,27));
+                float u=color==Gold?0.375f:0.125f;
+                int top=V(x,y,z,Light(color,1.29f,36),u,0.875f);
                 for(int j=0;j<8;j++)
                 {
-                    int p=V(x+xs[j],y,z+zs[j],Light(color,1.03f+0.14f*zs[j]/b,16));
+                    int p=V(x+xs[j],y,z+zs[j],Light(color,1.07f-0.27f*xs[j]/a-0.12f*zs[j]/b,22),u+xs[j]/a*0.12f,0.875f+zs[j]/b*0.12f);
                     Tri(top,p,j==7?top+1:p+1);
                 }
             }
@@ -61,10 +63,11 @@ namespace Sky
                 int k=(j+1)%8;
                 float x1=x+xs[j],x2=x+xs[k],z1=z+zs[j],z2=z+zs[k];
                 float s=shade[j];
-                int f=V(x1,y,z1,Light(color,s,10));
-                V(x2,y,z2,Light(color,s,10));
-                V(x2,y+h,z2,Light(color,s*0.7f));
-                V(x1,y+h,z1,Light(color,s*0.7f));
+                float u=color==Gold?0.25f:color==0x395268?0.5f:0;
+                int f=V(x1,y,z1,Light(color,s,10),u+0.245f,0.755f);
+                V(x2,y,z2,Light(color,s,24),u+0.005f,0.755f);
+                V(x2,y+h,z2,Light(color,s*0.65f),u+0.005f,0.995f);
+                V(x1,y+h,z1,Light(color,s*0.52f),u+0.245f,0.995f);
                 Quad(f,f+1,f+2,f+3);
             }
         }
@@ -75,25 +78,30 @@ namespace Sky
             Model m=new Model();
             if(kind==Kind.Solid)
             {
-                m.Block(0,0,0,100,3,35,Gold,5);
-                m.Block(0,3,0,98,10,34,0x213350,4,false);
-                m.Block(0,13,0,100,3,35,Gold,5);
-                m.Block(0,6,17,77,2,2,0x4F7394,0.4f);
-                foreach(int side in new[]{-1,1}) m.Block(43*side,3,17,4,10,2,Gold,0.5f);
-                m.Gem(0,8,20,5,4,0xFFE599,0xBF731C);
+                m.Block(0,0,0,100,2,38,Gold,4);
+                m.Block(0,2,0,98,12,35,0x395268,3,false);
+                m.Block(0,14,0,100,2,36,Gold,4,false);
+                foreach(int side in new[]{-1,1})
+                {
+                    m.Block(43*side,2,18,5,12,3,Gold,1);
+                    m.Gem(43*side,8,20,2,4,Pale,Bronze);
+                }
+                m.Gem(0,8,20,7,4,Gold,Bronze);
+                m.Gem(0,8,23,3,4,Pale,Gold);
                 return m;
             }
 
-            int tint=kind==Kind.Fragile?0xED7929:kind==Kind.Goal?0xFCBB3A:0x02B5AB;
-            int edge=kind==Kind.Fragile?0x8D3820:kind==Kind.Goal?Bronze:0x095565;
-            int count=kind==Kind.Fragile?4:6;
+            int tint=kind==Kind.Fragile?0xFF8834:kind==Kind.Goal?0xFFCC56:0x51E0CE;
+            int edge=kind==Kind.Fragile?0xB75521:kind==Kind.Goal?Bronze:0x276365;
+            int count=kind==Kind.Fragile?4:5;
             float step=100f/count;
             for(int i=0;i<count;i++)
             {
                 float x=-50+step*(i+0.5f);
-                m.Block(x,0,0,step-2,2,25,Light(tint,1.18f,30),2);
-                m.Block(x,2,0,step-2,6,25,tint,2,false);
-                m.Block(x,8,0,step-2.5f,2.3f,23,edge,2,false);
+                m.Block(x,0,0,step-1.8f,2,32,tint,3);
+                m.Block(x,2,0,step-1.8f,7,32,edge,3,false);
+                m.Block(x,9,0,step-4,2,27,0x19232B,2,false);
+                m.Block(x,4,16,step-8,1.8f,1,tint,0.4f,false);
             }
             return m;
         }
@@ -110,26 +118,21 @@ namespace Sky
             }
         }
 
-        public static Model Orb(bool charged)
+        // View-space normal coordinates index the baked environment material.
+        // Only the visible hemisphere is needed for the fixed camera.
+        public static Model Orb()
         {
             Model m=new Model();
-            const int slices=28, bands=18;
+            const int slices=48, bands=10;
             for(int i=0;i<=bands;i++)
             {
-                float lat=(i/(float)bands-0.5f)*Tau/2;
+                float angle=i*Tau/(4*bands);
+                float r=Sin(angle),z=Cos(angle);
                 for(int j=0;j<slices;j++)
                 {
-                    float angle=Tau*j/slices;
-                    float x=Sin(angle)*Cos(lat),y=Sin(lat),z=Cos(angle)*Cos(lat);
-                    float light=-0.52f*x-0.75f*y+0.4f*z;
-                    float highlight=Math.Max(0,-0.34f*x-0.525f*y+0.78f*z);
-                    float diffuse=0.45f+0.76f*Math.Max(0,light);
-                    float rim=(float)Math.Pow(1-Math.Abs(0.97f*z-0.24f*y),3)*0.72f;
-                    float sky=Math.Max(0,1-6*Math.Abs(y+0.68f))*Math.Max(0,z);
-                    float bounce=Math.Max(0,0.7f*x+0.54f*y+0.43f*z);
-                    int c=Light(charged?0xFF2111:0x37599F,diffuse,
-                        310*(float)Math.Pow(highlight,52)+118*rim+64*sky+50*(float)Math.Pow(bounce,10));
-                    int v=m.V(x,y,z,c);
+                    float x=Sin(Tau*j/slices)*r,y=Cos(Tau*j/slices)*r;
+                    int v=m.V(x,y*0.970296f-z*0.241922f,z*0.970296f+y*0.241922f,
+                        0xFFFFFF,0.125f+x*0.121f,0.125f+y*0.121f);
                     if(i>0)
                     {
                         int next=j+1==slices?v-j:v+1;
@@ -148,13 +151,13 @@ namespace Sky
                 float a=Tau*i/10,b=Tau*(i+1)/10;
                 float r=i%2==0?19:9.5f, s=i%2==0?9.5f:19;
                 float x=Sin(a)*r,y=-Cos(a)*r,u=Sin(b)*s,v=-Cos(b)*s;
-                int gold=i%2==0?0xFFDA49:0xF49714;
+                int gold=i%2==0?0xFFDF80:0xCD8132;
                 int p=m.V(x,y,2,gold);
                 m.V(u,v,2,gold);
-                m.V(0,0,8,i%2==0?0xFFFFBF:0xFFCC27);
+                m.V(0,0,8,i%2==0?0xFFFFDF:0xFFE275);
                 m.Tri(p,p+1,p+2);
-                m.V(x*1.12f,y*1.12f,0,0xA66A11);
-                m.V(u*1.12f,v*1.12f,0,0x7E4809);
+                m.V(x*1.12f,y*1.12f,0,0x714616);
+                m.V(u*1.12f,v*1.12f,0,0x46220E);
                 m.Quad(p,p+1,p+4,p+3);
                 m.V(0,0,-7,Pale);
                 m.Tri(p+3,p+4,p+5);
@@ -169,9 +172,9 @@ namespace Sky
                 for(int j=0;j<8;j++)
                 {
                     float a=Tau*j/8,b=Tau*(j+1)/8;
-                    int p=m.V(i*9,-27,0,j>4?0xFFF5D2:0xFF614F);
-                    m.V(i*9+10*Sin(a),0,9*Cos(a),j>4?0xF62824:0x900E2D);
-                    m.V(i*9+10*Sin(b),0,9*Cos(b),j>4?0xF62824:0x900E2D);
+                    int p=m.V(i*9,-27,0,j>4?0xFFE8C1:0xFF997F);
+                    m.V(i*9+10*Sin(a),0,9*Cos(a),j>4?0xEC3320:0x590C19);
+                    m.V(i*9+10*Sin(b),0,9*Cos(b),j>4?0xEC3320:0x590C19);
                     m.Tri(p,p+1,p+2);
                 }
             return m;
@@ -193,46 +196,6 @@ namespace Sky
             return m;
         }
 
-        // A lathed fluted marble column with bronze collars and hanging ivy.
-        public static Model Column()
-        {
-            Model m=new Model();
-            float[] ys={0,14,20,29,38,52,58,72,78,84,637,643,650,660,677,684,700,708,720};
-            float[] rs={60,60,56,56,49,38,45,45,37,36,36,37,46,46,41,50,54,59,60};
-            int[] stone={0xFFF5DA,Gold,0xFFF2DD,Bronze,0xE4E2DD,Gold,0xFFEEBE,Gold,
-                0xC6D3D7,0xF8F4E9,Gold,0xE8DEC7,Gold,0xCFDCDE,Gold,0xFFF2DB,Gold,0xD8D2CA};
-            const int n=32;
-            for(int i=0;i<stone.Length;i++)
-            {
-                bool metal=stone[i]==Gold;
-                for(int j=0;j<n;j++)
-                {
-                    float a=Tau*j/n,x=Sin(a),z=Cos(a);
-                    float shade=0.75f-0.24f*x+0.14f*z;
-                    if(i==9 && j%2==1) shade*=0.82f;
-                    float spec=metal?125*(float)Math.Pow(Math.Max(0,z*0.91f-x*0.42f),16):0;
-                    float ao=i==9?0.91f:0.84f;
-                    int v=m.V(x*rs[i],ys[i],z*rs[i],Light(stone[i],shade*ao,spec));
-                    m.V(x*rs[i+1],ys[i+1],z*rs[i+1],Light(stone[i],shade,spec));
-                    int next=j==n-1?v-2*j:v+2;
-                    m.Quad(v,next,next+1,v+1);
-                }
-            }
-            for(int i=0;i<3;i++)
-                for(int j=0;j<22-i*5;j++)
-                {
-                    float angle=i*0.9f-0.48f+0.33f*Sin(j*0.47f+i);
-                    float x=Sin(angle)*47,y=21+j*8,z=Cos(angle)*51;
-                    float s=(j%2==0?1:-1)*(9+6*Cos(0.71f*j));
-                    int p=m.V(x,y,z,0x315735);
-                    m.V(x+s*0.9f,y+3,z+3,0x9FC850);
-                    m.V(x+s*1.3f,y+16,z+4,0x538338);
-                    m.V(x-1,y+9,z+2,0x34643B);
-                    m.Quad(p,p+1,p+2,p+3);
-                }
-            return m;
-        }
-
         public static Model Ring()
         {
             Model m=new Model();
@@ -240,13 +203,18 @@ namespace Sky
             for(int i=0;i<n;i++)
             {
                 float a=Tau*i/n,x=Sin(a),y=Cos(a);
-                float k=0.88f+0.26f*Cos(a*4+0.5f);
+                float k=0.78f+0.27f*Cos(a*4+0.5f)+0.35f*Cos(a*9);
                 int v=m.V(x*100,y*100,0,Light(Gold,k));
-                m.V(x*96,y*96,1,Light(Pale,k));
-                m.V(x*96,y*96,-3,Bronze);
+                m.V(x*97,y*97,1,Light(Pale,k));
+                m.V(x*97,y*97,-3,Bronze);
                 int next=i==n-1?0:v+3;
                 m.Quad(v,v+1,next+1,next);
                 m.Quad(v+1,v+2,next+2,next+1);
+            }
+            for(int i=0;i<24;i++)
+            {
+                float a=Tau*i/24;
+                m.Gem(Sin(a)*99,Cos(a)*99,2,i%6==0?6:2,4,Pale,Bronze);
             }
             return m;
         }

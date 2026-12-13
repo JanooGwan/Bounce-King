@@ -9,7 +9,7 @@ try {
         if ($LASTEXITCODE) { throw "Compilation failed" }
     }
     if ($Art) {
-        Build-Target /out:Builds\Art.exe Tools\Art.cs
+        Build-Target /out:Builds\Art.exe Tools\Art.cs Tools\Materials.cs
         & .\Builds\Art.exe
         if ($LASTEXITCODE) { throw "Atlas generation failed" }
     }
@@ -21,6 +21,8 @@ try {
     $desktop=@('Tools\Desktop.cs','/resource:Assets\Resources\Sky\Art.png,Art',
         'Tools\FrameClock.cs','Tools\TempleRaster.cs',
         '/resource:Assets\Resources\Sky\TempleSkies.png,TempleSkies',
+        '/resource:Assets\Resources\Sky\TempleDusk.png,TempleDusk',
+        '/resource:Assets\Resources\Sky\Relics.png,Relics',
         '/resource:Assets\Resources\Sky\ArtIndex.txt,Index') + $core
     Build-Target /out:Builds\Smoke.exe /main:Smoke Tools\Smoke.cs Tools\Pilot.cs @desktop
     & .\Builds\Smoke.exe

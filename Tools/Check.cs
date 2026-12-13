@@ -40,7 +40,7 @@ static class Check
         CheckSurfaces();
         var geometry=new Temple();
         int vertices=0,triangles=0,samples=0;
-        Require(System.Runtime.InteropServices.Marshal.SizeOf(typeof(Point3))==16,"GPU layout");
+        Require(System.Runtime.InteropServices.Marshal.SizeOf(typeof(Point3))==24,"GPU layout");
         Action<Game> sample=delegate(Game session)
         {
             geometry.Build(session);
@@ -53,11 +53,27 @@ static class Check
             for(int j=0;j<geometry.VertexCount;j++)
             {
                 Point3 point=geometry.Vertices[j];
+                Require(point.U>=0 && point.U<1 && point.V>=0 && point.V<1,"invalid material UV");
                 if(!(point.Z> -900 && point.Z<900 && Math.Abs(point.X)<1200 && Math.Abs(point.Y)<1900))
                     Require(false,"invalid camera coordinates");
             }
         };
         sample(new Game());
+        for(int world=0;world<6;world++)
+        {
+            int x=Temple.SkyX(world);
+            Require(x>=0 && x+Temple.SkyWidth<=Temple.SkySize &&
+                Temple.SkyY(1)>=0 && Temple.SkyY(0)+Temple.SkyHeight<=Temple.SkySize,"panorama bounds");
+            var state=new Game { Unlocked=59 };
+            state.Start(world*10);
+            for(int spent=0;spent<=1;spent++)
+            {
+                state.Run.Charged=spent==0;
+                geometry.Build(state);
+                Point3 orb=geometry.Vertices[geometry.VertexCount-1];
+                Require((int)(orb.U*4)+4*(int)(orb.V*4)==world*2+spent,"wrong orb material");
+            }
+        }
         int solids=0, returns=0;
         var shapes = new HashSet<string>();
         int landings = 0, ferries = 0, broken = 0, thorns = 0;

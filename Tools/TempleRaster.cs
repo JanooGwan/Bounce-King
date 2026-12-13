@@ -6,25 +6,28 @@ using System.Runtime.InteropServices;
 using Sky;
 
 // CPU fallback for the standalone Windows preview. The same 3D triangles as Unity
-// are depth-tested and shaded in a reusable framebuffer. Only the distant sky is a bitmap.
+// are depth-tested and shaded in a reusable framebuffer. Materials and UVs match TempleStone.
 sealed class TempleRaster : IDisposable
 {
     readonly Temple scene=new Temple();
-    readonly Bitmap skies;
-    readonly Stream source;
+    readonly int[] relics=new int[1024*1024];
     Bitmap screen;
     GCHandle pin;
     float[] depth;
     int[] sky,pixels;
-    readonly int[][] strips=new int[2][];
-    int span,margin;
+    int travel;
     int width,height,world=-1;
     float zoom;
 
     public TempleRaster()
     {
-        source=typeof(TempleRaster).Assembly.GetManifestResourceStream("TempleSkies");
-        skies=new Bitmap(source);
+        using(var stream=typeof(TempleRaster).Assembly.GetManifestResourceStream("Relics"))
+        using(var atlas=new Bitmap(stream))
+        {
+            var data=atlas.LockBits(new Rectangle(0,0,1024,1024),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
+            try { Marshal.Copy(data.Scan0,relics,0,relics.Length); }
+            finally { atlas.UnlockBits(data); }
+        }
     }
 
     void Resize(float scale)
@@ -35,10 +38,8 @@ sealed class TempleRaster : IDisposable
         height=(int)(960*scale);
         pixels=new int[width*height];
         depth=new float[pixels.Length];
-        sky=new int[width*(height+height/4)];
-        span=(int)Math.Round(Temple.PillarSpan*scale);
-        margin=(int)Math.Ceiling(88*scale);
-        strips[0]=strips[1]=null;
+        travel=(int)Math.Round(height*Temple.SkyTravel/(double)Temple.SkyHeight);
+        sky=new int[width*(height+travel)];
         world=-1;
         pin=GCHandle.Alloc(pixels,GCHandleType.Pinned);
         screen=new Bitmap(width,height,width*4,PixelFormat.Format32bppPArgb,pin.AddrOfPinnedObject());
@@ -47,12 +48,14 @@ sealed class TempleRaster : IDisposable
     void Backdrop(int index)
     {
         world=index;
-        using(var buffer=new Bitmap(width,height+height/4,PixelFormat.Format32bppPArgb))
+        using(var stream=typeof(TempleRaster).Assembly.GetManifestResourceStream(index<3?"TempleSkies":"TempleDusk"))
+        using(var skies=new Bitmap(stream))
+        using(var buffer=new Bitmap(width,height+travel,PixelFormat.Format32bppPArgb))
         {
             using(var g=Graphics.FromImage(buffer))
             {
                 g.DrawImage(skies,new Rectangle(0,0,width,buffer.Height),
-                    Temple.SkyX(index),Temple.SkyY(index),Temple.SkyWidth,Temple.SkyHeight,GraphicsUnit.Pixel);
+                    Temple.SkyX(index),(int)Temple.SkyY(1),Temple.SkyWidth,Temple.SkyHeight+Temple.SkyTravel,GraphicsUnit.Pixel);
             }
             var data=buffer.LockBits(new Rectangle(0,0,width,buffer.Height),ImageLockMode.ReadOnly,buffer.PixelFormat);
             try { Marshal.Copy(data.Scan0,sky,0,sky.Length); }
@@ -60,47 +63,13 @@ sealed class TempleRaster : IDisposable
         }
     }
 
-    // With a fixed projection the columns repeat exactly. Cache one full turn
-    // of each side, keeping only the narrow edge strips, not a second screen.
-    void BakeEdges(int layer)
-    {
-        scene.Columns(layer==1,0);
-        Array.Clear(pixels,0,pixels.Length);
-        DrawTriangles();
-        int[] strip=strips[layer]=new int[2*margin*span];
-        for(int j=0;j<span;j++)
-        {
-            Array.Copy(pixels,j*width,strip,j*2*margin,margin);
-            Array.Copy(pixels,(j+1)*width-margin,strip,(j*2+1)*margin,margin);
-        }
-    }
-
-    void DrawEdges(int[] strip)
-    {
-        int shift=(int)Math.Round(scene.Camera*Temple.PillarSpeed*zoom)%span;
-        for(int j=0;j<height;j++)
-        {
-            int at=(j+span-shift)%span*2*margin;
-            int left=j*width,right=(j+1)*width-margin;
-            for(int i=0;i<margin;i++)
-            {
-                int a=strip[at+i], b=strip[at+margin+i];
-                if(a!=0) pixels[left+i]=a;
-                if(b!=0) pixels[right+i]=b;
-            }
-        }
-    }
-
     public void Draw(Game game,Graphics graphics,float scale)
     {
         if(zoom!=scale) Resize(scale);
         if(world!=game.World) Backdrop(game.World);
-        int layer=game.Page==Page.Home || game.Page==Page.Map?0:1;
-        if(strips[layer]==null) BakeEdges(layer);
-        scene.Build(game,false);
-        int offset=(int)Math.Round((height/4)*(1-scene.Scroll));
+        scene.Build(game);
+        int offset=(int)Math.Round(travel*(1-scene.Scroll));
         Array.Copy(sky,offset*width,pixels,0,pixels.Length);
-        DrawEdges(strips[layer]);
         DrawTriangles();
         graphics.DrawImageUnscaled(screen,0,0);
     }
@@ -133,6 +102,8 @@ sealed class TempleRaster : IDisposable
         float rc=(c.Rgb>>16)-ra,gc=((c.Rgb>>8)&255)-ga,bc=(c.Rgb&255)-ba;
         float zb=b.Z-a.Z,zc=c.Z-a.Z;
         float dz=ux*zb+vx*zc,dr=ux*rb+vx*rc,dg=ux*gb+vx*gc,db=ux*bb+vx*bc;
+        float ub=(b.U-a.U)*1024,uc=(c.U-a.U)*1024,vb=(b.V-a.V)*1024,vc=(c.V-a.V)*1024;
+        float du=ux*ub+vx*uc,dv=ux*vb+vx*vc;
         float ac=(cx-ax)/(cy-ay),ab=by>ay?(bx-ax)/(by-ay):0,bcSlope=cy>by?(cx-bx)/(cy-by):0;
         for(int row=start;row<stop;row++)
         {
@@ -144,15 +115,18 @@ sealed class TempleRaster : IDisposable
             float u=ux*(left+0.5f-ax)+uy*(y-ay),v=vx*(left+0.5f-ax)+vy*(y-ay);
             float z=a.Z+1000+zb*u+zc*v;
             float red=ra+0.5f+rb*u+rc*v,green=ga+0.5f+gb*u+gc*v,blue=ba+0.5f+bb*u+bc*v;
+            float tx=a.U*1024+ub*u+uc*v,ty=a.V*1024+vb*u+vc*v;
             int end=row*width+right;
             for(int i=row*width+left;i<end;i++)
             {
                 if(z>=depth[i])
                 {
-                    pixels[i]=unchecked((int)0xFF000000)|((int)red<<16)|((int)green<<8)|(int)blue;
+                    int tex=relics[((int)ty<<10)+(int)tx];
+                    int cr=(int)red*(tex>>16&255)/255,cg=(int)green*(tex>>8&255)/255,cb=(int)blue*(tex&255)/255;
+                    pixels[i]=unchecked((int)0xFF000000)|(cr<<16)|(cg<<8)|cb;
                     depth[i]=z;
                 }
-                z+=dz; red+=dr; green+=dg; blue+=db;
+                tx+=du; ty+=dv; z+=dz; red+=dr; green+=dg; blue+=db;
             }
         }
     }
@@ -166,7 +140,5 @@ sealed class TempleRaster : IDisposable
     public void Dispose()
     {
         Release();
-        skies.Dispose();
-        source.Dispose();
     }
 }

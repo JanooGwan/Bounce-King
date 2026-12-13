@@ -20,7 +20,7 @@ namespace Sky
         readonly Game game;
         struct Target { public float X,Y,W,H; public Button Id; }
         readonly List<Target> targets=new List<Target>(16);
-        static readonly string[] Worlds={"구름 초원","벚꽃 노을","비취 폭포","달빛 탑","오로라 빙하","별의 왕국"};
+        static readonly string[] Worlds={"새벽 성채","벚꽃 노을","비취 폭포","달빛 탑","오로라 빙하","일식의 제단"};
         static readonly string[] Digits={"0","1","2","3","4","5","6","7","8","9"};
         int lastTotal=-1;
         string totalLabel;
@@ -142,16 +142,21 @@ namespace Sky
         {
             int total=0;
             foreach(int n in game.Best) total+=n;
-            Pic("counter",113,63,166,52,0.95f);
-            Pic("soundBox",471,63,54,54,0.95f);
+            Pic("haze",220+115*(float)Math.Sin(game.Clock*0.13),583,735,186,0.68f);
+            Pic("ember",270,474+6*(float)Math.Sin(1.7f*game.Clock),430,430,0.72f);
+            Pic("top",270,193,540,386);
+            Pic("base",270,783,540,354);
+            Pic("counter",113,63,166,52,0.78f);
+            Pic("soundBox",471,63,54,54,0.78f);
             Pic("star",62,63,26,26);
             if(total!=lastTotal) { totalLabel=total+"/180"; lastTotal=total; }
             Number(totalLabel,142,63,22);
             Icon(Button.Audio,game.Muted?"silent":"sound",471,63,38);
-            Pic("BOUNCE",270,181,423,84);
-            Pic("KING",270,267,296,86);
-            Bar(Button.Accept,game.Unlocked>0?"on이어하기":"on시작하기",270,720,436,80,true);
-            Bar(Button.Map,"코스 선택",270,818,436,80);
+            Pic("BOUNCE",270,164,395,75);
+            Pic("KING",270,247,317,91);
+            Pic("rule",270,305,334,20);
+            Bar(Button.Accept,game.Unlocked>0?"on이어하기":"on시작하기",270,720,386,72,true);
+            Bar(Button.Map,"코스 선택",270,810,386,72);
         }
 
         void Map()
@@ -204,40 +209,51 @@ namespace Sky
         {
             float t=game.Fraction;
             float baseY=734+r.PreviousCamera+(r.Camera-r.PreviousCamera)*t;
+            float camera=baseY-734;
+            for(int i=0;i<2;i++)
+            {
+                float drift=160*(float)Math.Sin(0.15f*r.Time+3*i);
+                float height=(camera*0.34f+i*610+483)%1220-130;
+                Pic("haze",270+drift,height,672,211,0.67f);
+            }
+            float bx=r.PreviousX+(r.X-r.PreviousX)*t;
+            float by=baseY-r.PreviousY-(r.Y-r.PreviousY)*t-Run.Radius;
+            Pic(r.Charged?"ember":"ice",bx,by,98,98);
             foreach(Pad p in r.Pads)
             {
                 float y=baseY-p.Y;
                 if(p.Gone || y< -45 || y>1040) continue;
+                if(p.Star) Pic("shine",p.X,y-56+3*(float)Math.Sin(r.Time*3+p.Y),116,98);
                 if(p.Kind==Kind.Ferry) Pic("move",p.X,y+25,49,16);
                 if(p.High) Pic("double",p.X-p.Width/2+12,y+36,16,20);
             }
-            Pic("ribbon",270,55,512,85,0.96f);
-            Label("STAGE",64,33,14);
-            Label(Digits[(game.Level+1)/10],51.5f,63,27);
-            Label(Digits[(game.Level+1)%10],72.5f,63,27);
-            Stars(r.Stars,161,52,23);
-            Timer(r.Time,368,52,24);
-            Icon(Button.Pause,"pause",481,52,32);
-            Pic("faint",270,94,478,3);
+            Pic("ribbon",270,50,508,70,0.85f);
+            Label("STAGE",62,35,11);
+            Label(Digits[(game.Level+1)/10],54,60,21);
+            Label(Digits[(game.Level+1)%10],70,60,21);
+            Stars(r.Stars,152,50,19);
+            Timer(r.Time,368,50,21);
+            Icon(Button.Pause,"pause",481,50,29);
+            Pic("faint",270,82,478,2);
             float progress=Math.Max(0,Math.Min(1,r.Y/r.Pads[r.Pads.Length-1].Y));
-            if(progress>0) Pic("red",31+239*progress,94,478*progress,3);
+            if(progress>0) Pic("red",31+239*progress,82,478*progress,2);
             if(r.Last<2 && (r.Time<7 || (game.Level==0 && r.Last==1)) && r.Y>=r.Camera)
             {
                 string hint=Hint();
                 if(hint!=null)
                 {
-                    Pic("hint",270,782,Math.Max(246,sprites[hint].W*20f/sprites[hint].H+42),46,0.96f);
+                    Pic("hint",270,782,Math.Max(246,sprites[hint].W*20f/sprites[hint].H+42),40,0.83f);
                     Label(hint,270,782,20);
                 }
             }
 
-            float opacity=baseY-r.Y>818?0.4f:0.9f;
-            Pic(game.Left?"down":"control",89,881,121,86,opacity);
-            Pic(game.Right?"down":"control",222,881,121,86,opacity);
-            Pic("left",89,881,38,38);
-            Pic("right",222,881,38,38);
-            Pic(r.Charged?"jump":"down",449,881,128,86,opacity);
-            Pic("up",449,881,37,37);
+            float opacity=baseY-r.Y>818?0.38f:0.74f;
+            Pic(game.Left?"down":"control",89,881,91,82,opacity);
+            Pic(game.Right?"down":"control",222,881,91,82,opacity);
+            Pic("left",89,881,32,32);
+            Pic("right",222,881,32,32);
+            Pic(r.Charged?"jump":"down",449,881,91,82,opacity);
+            Pic("up",449,881,32,32);
             Area(Button.Left,89,881,132,112);
             Area(Button.Right,222,881,132,112);
             Area(Button.Jump,449,881,150,112);
