@@ -1,4 +1,4 @@
-# Bounce King · 하늘 원정
+# Good Bounce · 하늘 원정
 
 줄노트에 그린 빨간 공으로 180개 코스를 오르는 게임이다. 공이 발판에 닿으면 자동으로 튀어 오른다. 공중에서 한 번 더 점프해 별을 모으고 깃발이 있는 발판에 착지하자. 화면 아래로 떨어지거나 빨간 가시에 닿으면 같은 코스에서 즉시 재도전할 수 있다.
 
@@ -7,8 +7,8 @@
 ## 실행
 
 - Unity Hub에서 이 폴더를 Unity 2022.3.16f1로 열고 [SkyCampaign](Assets/Scenes/SkyCampaign.unity) 씬에서 Play를 누른다. 새 캠페인이 빌드 첫 씬이다. 원작은 StartGame 씬에서 따로 실행할 수 있다.
-- Windows에서는 PowerShell에서 `.\Tools\build.ps1`을 실행하면 검증 후 `Builds\BounceKing.exe`가 만들어진다. .NET Framework 4.x의 C# 컴파일러와 Windows Forms를 사용한다. 그림과 효과음이 실행 파일에 들어 있다.
-- 새 코스를 바로 해 보려면 함께 만들어지는 `Builds\BounceKingPractice.exe`를 실행한다. 61~70번 코스 선택 화면에서 시작하고 모든 코스를 고를 수 있다. 연습 기록은 본편에 저장되지 않으며 창을 닫으면 사라진다.
+- Windows에서는 PowerShell에서 `.\Tools\build.ps1`을 실행하면 검증 후 `Builds\GoodBounce.exe`가 만들어진다. .NET Framework 4.x의 C# 컴파일러와 Windows Forms를 사용한다. 그림과 효과음이 실행 파일에 들어 있다.
+- 새 코스를 바로 해 보려면 함께 만들어지는 `Builds\GoodBouncePractice.exe`를 실행한다. 61~70번 코스 선택 화면에서 시작하고 모든 코스를 고를 수 있다. 연습 기록은 본편에 저장되지 않으며 창을 닫으면 사라진다.
 
 | 조작 | 모바일 | PC |
 | --- | --- | --- |
@@ -53,7 +53,7 @@
 | 121~150 | 태양 계단 · 장미 미로 · 회오리 숲 | 천장을 돌아 나온 뒤 다음 이동 발판이 다가오는 쪽으로 착지한다. |
 | 151~180 | 한밤의 탑 · 눈보라 고개 · 마지막 궤도 | 높고 좁은 발판이 연달아 나온다. 위쪽 화살표를 보고 공중 점프를 아껴 둔다. |
 
-Unity는 PlayerPrefs의 `BounceKing.Sky.v1`에, Windows 실행판은 `%LOCALAPPDATA%\BounceKing\sky-v1.txt`에 진행 상황을 저장한다. 두 실행판의 기록은 별개다.
+Unity는 PlayerPrefs의 `BounceKing.Sky.v1`에, Windows 실행판은 `%LOCALAPPDATA%\BounceKing\sky-v1.txt`에 진행 상황을 저장한다. 두 실행판의 기록은 별개다. Windows용 Unity 본편은 Good Bounce에 저장한 기록이 없으면 이전 Bounce King의 기록과 설정을 불러온다. 기존 Android 설치본의 앱 ID와 저장 키도 유지한다.
 
 ## 노트와 스케치
 

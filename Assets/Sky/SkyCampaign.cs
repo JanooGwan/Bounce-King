@@ -38,7 +38,7 @@ namespace Sky
             eye.farClipPlane=2200;
             temple=new UnityTemple(game);
             view=temple.View;
-            game.Load(PlayerPrefs.GetString(SaveKey,""));
+            game.Load(LoadProgress());
             game.Store=Save;
             Fit();
             speaker=gameObject.AddComponent<AudioSource>();
@@ -51,6 +51,41 @@ namespace Sky
             }
             game.Audio=cue=>speaker.PlayOneShot(clips[(int)cue]);
         }
+
+        static string LoadProgress()
+        {
+            string current=PlayerPrefs.GetString(SaveKey,"");
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            // Unity scopes Windows preferences to the product name. Use the
+            // previous game's value only until Good Bounce has its own save.
+            if(current.Length==0) return PreviousProgress();
+#endif
+            return current;
+        }
+
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        [System.Runtime.InteropServices.DllImport("advapi32.dll",
+            CharSet=System.Runtime.InteropServices.CharSet.Unicode,ExactSpelling=true)]
+        static extern int RegGetValueW(IntPtr key,string path,string name,uint flags,
+            IntPtr type,[System.Runtime.InteropServices.Out] byte[] data,ref uint length);
+
+        static string PreviousProgress()
+        {
+#if UNITY_EDITOR_WIN
+            const string path=@"Software\Unity\UnityEditor\Janoo Games\Bounce King";
+#else
+            const string path=@"Software\Janoo Games\Bounce King";
+#endif
+            // Unity 2022 stores the UTF-8 string under a hashed REG_BINARY name.
+            const uint binaryOnly=0x08;
+            var user=new IntPtr(unchecked((int)0x80000001));
+            byte[] bytes=new byte[8192];
+            uint length=(uint)bytes.Length;
+            if(RegGetValueW(user,path,SaveKey+"_h188354232",binaryOnly,
+                IntPtr.Zero,bytes,ref length)!=0) return "";
+            return System.Text.Encoding.UTF8.GetString(bytes,0,(int)length).TrimEnd('\0');
+        }
+#endif
 
         static void Save(string data)
         {

@@ -24,9 +24,9 @@ try {
     Build-Target /out:Builds\Smoke.exe /main:Smoke Tools\Smoke.cs Tools\Pilot.cs @desktop
     & .\Builds\Smoke.exe
     if ($LASTEXITCODE) { throw "Render checks failed" }
-    Build-Target /target:winexe /out:Builds\BounceKing.exe @desktop
-    Build-Target /target:winexe /define:PRACTICE /out:Builds\BounceKingPractice.exe @desktop
-    Write-Output 'Built Builds\BounceKing.exe and Builds\BounceKingPractice.exe'
+    Build-Target /target:winexe /out:Builds\GoodBounce.exe @desktop
+    Build-Target /target:winexe /define:PRACTICE /out:Builds\GoodBouncePractice.exe @desktop
+    Write-Output 'Built Builds\GoodBounce.exe and Builds\GoodBouncePractice.exe'
     if ($ProfileFrames) {
         Build-Target /out:Builds\Profile.exe /main:Profile Tools\Profile.cs Tools\Pilot.cs @desktop
         & .\Builds\Profile.exe

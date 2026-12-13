@@ -106,7 +106,7 @@ sealed class Desktop : Form
     public Desktop(bool practice=false)
     {
         game=practice?Practice():new Game();
-        Text="Bounce King   |   ← →   Space   R   Esc";
+        Text="Good Bounce   |   ← →   Space   R   Esc";
         if(practice) Text+="  |  연습 · 저장 안 함";
         FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false;

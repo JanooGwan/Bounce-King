@@ -43,7 +43,7 @@ sealed class FrameClock : IDisposable
             try { if(!stopping && !paused) tick(); }
             finally { Interlocked.Exchange(ref pending,0); }
         };
-        thread=new Thread(Loop) { IsBackground=true,Name="Bounce King frame clock" };
+        thread=new Thread(Loop) { IsBackground=true,Name="Good Bounce frame clock" };
         thread.Start();
     }
 

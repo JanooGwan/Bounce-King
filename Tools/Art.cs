@@ -12,7 +12,7 @@ class Art
     static readonly Bitmap sheet=new Bitmap(2048,1024);
     static readonly Graphics g=Graphics.FromImage(sheet);
     static readonly StringBuilder index=new StringBuilder();
-    static readonly Random rng=new Random(923);
+    static Random rng=new Random(923);
     static readonly List<Rectangle> packed=new List<Rectangle>();
     static readonly Color Ink=Hex("263043"), Blue=Hex("276ABE"), Pale=Hex("80BDDC"),
         Red=Hex("E7493D"), Yellow=Hex("FFCE42"), Gray=Hex("6A7786"), Paper=Hex("FFFCF1");
@@ -174,9 +174,12 @@ class Art
             case 'N': outside=P(2,79,2,3,19,1,41,41,39,2,57,1,59,78,42,80,20,40,21,79); break;
             case 'C': outside=P(57,9,49,25,38,20,29,20,21,27,20,46,24,57,31,62,43,60,52,55,60,71,47,79,27,81,13,75,4,63,0,43,3,22,11,9,25,1,43,0); break;
             case 'E': outside=P(3,2,56,1,55,19,23,19,23,32,49,31,49,47,22,48,22,61,57,60,57,78,3,80); break;
-            case 'K': outside=P(2,79,3,1,22,1,22,31,42,-1,62,3,37,39,62,75,41,81,21,49,22,78); break;
-            case 'I': outside=P(6,2,53,1,54,18,40,18,40,62,55,62,54,79,5,78,5,62,20,62,20,19,6,19); break;
-            default: outside=P(56,8,49,24,38,19,29,19,21,26,19,43,23,57,32,63,43,61,43,50,32,50,32,36,60,35,59,72,44,79,25,80,12,74,3,61,0,39,5,19,14,7,29,0,44,1); break;
+            case 'D':
+                outside=P(3,2,27,0,43,4,54,13,60,28,60,52,55,66,43,76,29,80,3,79);
+                holes=new[]{P(22,18,31,19,38,26,40,37,39,51,34,59,23,62)};
+                break;
+            case 'G': outside=P(56,8,49,24,38,19,29,19,21,26,19,43,23,57,32,63,43,61,43,50,32,50,32,36,60,35,59,72,44,79,25,80,12,74,3,61,0,39,5,19,14,7,29,0,44,1); break;
+            default: throw new ArgumentException("Missing logo letter "+ch);
         }
         var saved=g.Save();
         g.TranslateTransform(3,5);
@@ -191,23 +194,30 @@ class Art
 
     static void Logo()
     {
+        // Reserve the original title's random draws so a lettering change
+        // cannot shift any pencil marks in the subsequent sprites.
+        var pageRandom=rng;
+        for(int n=0;n<53100;n++) pageRandom.NextDouble();
+        rng=new Random(314);
         Begin("logo",840,452);
         g.ScaleTransform(2,2);
         g.TranslateTransform(7,30);
         g.RotateTransform(-4);
-        string text="BOUNCEKING";
-        float[] tilt={-5,3,-2,2,3,1,-4,3,1,5};
-        for(int i=0;i<text.Length;i++)
+        const string first="GOOD", second="BOUNCE";
+        float[] tilt={-5,3,-2,3,-3,2,-2,2,3,1};
+        for(int i=0;i<first.Length+second.Length;i++)
         {
+            bool top=i<first.Length;
             var state=g.Save();
-            g.TranslateTransform(i<6?i*67:53+(i-6)*77,(i<6?0:94)+J(2.4f));
+            g.TranslateTransform(top?43+i*78:(i-first.Length)*66,(top?0:101)+J(1.6f));
             g.RotateTransform(tilt[i]);
-            if(i>=6) g.ScaleTransform(1.12f,1.1f);
-            Letter(text[i],i<6?Hex("619EE1"):Yellow);
+            if(top) g.ScaleTransform(1.13f,1.1f);
+            Letter(top?first[i]:second[i-first.Length],top?Hex("619EE1"):Yellow);
             g.Restore(state);
         }
-        L(Red,3,65,203,124,201,218,202,285,204,348,208);
-        L(Red,1.6f,91,209,203,206,314,207);
+        L(Red,3,49,196,124,194,218,196,285,198,350,202);
+        L(Red,1.6f,81,201,203,200,314,201);
+        rng=pageRandom;
     }
 
     static void Star(float x,float y,float r,bool empty=false)

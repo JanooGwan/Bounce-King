@@ -115,6 +115,7 @@ class Smoke
         {
             using (var window=new Desktop())
             {
+                if(!window.Text.StartsWith("Good Bounce   |")) throw new Exception("Window title");
                 window.DrawToBitmap(frame, new Rectangle(0,0,540,960));
                 Console.WriteLine("Desktop form, resources, audio initialization and initial paint OK");
             }
