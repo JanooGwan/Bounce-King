@@ -217,7 +217,7 @@ namespace Sky
             Pic("tag",270,109,474,12);
             float progress=Math.Max(0,Math.Min(1,r.Y/r.Pads[r.Pads.Length-1].Y));
             if(progress>0) Pic("line",34+236*progress,109,472*progress,9);
-            if(r.Last==0 && r.Time<7 && r.Y>=0)
+            if(r.Last<2 && r.Time<7 && r.Y>=r.Camera)
             {
                 Pic("strip",270,784,394,45);
                 Label(Hint(),270,784,25);

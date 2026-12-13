@@ -7,6 +7,12 @@ class Smoke
 {
     static void Main()
     {
+        try { Verify(); }
+        catch(Exception error) { Console.Error.WriteLine(error.Message); Environment.Exit(1); }
+    }
+
+    static void Verify()
+    {
         using(var frame=new Bitmap(540,960))
         using(var graphics=Graphics.FromImage(frame))
         {
@@ -34,6 +40,15 @@ class Smoke
             press(115,310,Button.Stage);
             g.Tick(0.07f,0,false);
             snap("play");
+            for(int i=0;i<150;i++) g.Tick(0.02f,0,false);
+            bool hint=false;
+            var tutorial=new View(g,System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt"),
+                delegate(Sky.Region src,float x,float y,float w,float h,float opacity)
+                {
+                    if(y>750 && y<790 && w>250 && h==25) hint=true;
+                });
+            tutorial.Draw();
+            if(!hint) throw new Exception("First-stage instructions vanished before 3 seconds");
             press(475,58,Button.Pause);
             snap("pause");
             press(260,575,Button.Accept);

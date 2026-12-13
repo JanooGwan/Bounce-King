@@ -53,7 +53,9 @@ namespace Sky
             switch (Page)
             {
                 case Page.Home: Start(Unlocked); break;
-                case Page.Map: Start(Math.Min(World*10+9,Unlocked)); break;
+                case Page.Map:
+                    if (World*10 <= Unlocked) Start(Math.Min(World*10+9,Unlocked));
+                    break;
                 case Page.Pause: Back(); break;
                 case Page.Lost: Start(Level); break;
                 case Page.Won:

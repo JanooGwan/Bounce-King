@@ -6,7 +6,7 @@ static class Check
 {
     static void Require(bool ok, string why)
     {
-        if (!ok) throw new Exception(why);
+        if (!ok) { Console.Error.WriteLine(why); Environment.Exit(1); }
     }
 
     // Feedback controller, limited to the same three inputs as a player.
@@ -56,6 +56,26 @@ static class Check
         Require(ferries>0 && broken>0 && thorns>0,"missing obstacle");
         Console.WriteLine("Ferries {0}, collapsed {1}, spikes {2}",ferries,broken,thorns);
 
+        // Sample input only once per rendered frame, including the jump edge.
+        foreach(int fps in new[]{30,60})
+        {
+            var session = new Game();
+            for(int level=0;level<Course.Count;level++)
+            {
+                session.Start(level);
+                for(int frame=0;frame<60*fps && session.Page==Page.Play;frame++)
+                {
+                    Run r=session.Run;
+                    Pad p=r.Pads[r.Last+1];
+                    int axis=Math.Sign(p.X-r.X);
+                    session.Tick(1f/fps,axis,p.High && r.Charged && r.Speed<80);
+                }
+                Require(session.Page==Page.Won && session.Run.Stars==3,
+                    fps+" FPS, level "+(level+1));
+            }
+            Console.WriteLine("All courses cleared at "+fps+" FPS");
+        }
+
         var run = new Run(0);
         for (int i=0;i<35;i++) run.Step(0,false);
         run.Step(0,true);
@@ -69,6 +89,10 @@ static class Check
         for (int i=0;i<240;i++) run.Step(-1,false);
         Require(run.End == Result.Fall, "fall");
         var game = new Game();
+        game.Press(Button.Map);
+        game.Press(Button.Next);
+        game.Accept();
+        Require(game.Page==Page.Map && game.World==1, "locked world started another course");
         game.Start(0);
         game.Back();
         game.Tick(0.08f,1,true);
