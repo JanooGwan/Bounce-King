@@ -54,6 +54,7 @@ namespace Sky
                 clips[(int)cue]=clip;
             }
             game.Audio=cue=>speaker.PlayOneShot(clips[(int)cue]);
+            game.OpenPolicy=()=>Application.OpenURL("https://janoogwan.github.io/privacy/");
 #if UNITY_ANDROID && !UNITY_EDITOR
             ads=new AndroidAds(()=>dirty=true);
             game.Ads=ads;

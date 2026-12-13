@@ -447,9 +447,12 @@ namespace Sky
         {
             float cy=Midline/2-30;
             Pic("modal",270,cy,458,Math.Min(416,Midline-80));
-            Pic("highlight",270,cy-111,148,36);
-            Pic("gear",227,cy-114,33,33);
-            Label("설정",291,cy-114,32);
+            float title=game.OpenPolicy==null?270:166;
+            Pic("highlight",title,cy-111,148,36);
+            Pic("gear",title-43,cy-114,33,33);
+            Label("설정",title+21,cy-114,32);
+            if(game.OpenPolicy!=null)
+                Bar(Button.Policy,"policy",365,cy-114,176,64);
             float audioY=cy-40;
             Pic(game.Muted?"silent":"sound",126,audioY,33,33);
             Label("소리",170,audioY,24);

@@ -21,7 +21,7 @@ static class PhoneCheck
     public static void Verify(string index, Dictionary<string,Region> art)
     {
         int cases=0,peak=0;
-        var game=new Game { Unlocked=5 };
+        var game=new Game { Unlocked=5, OpenPolicy=delegate {} };
         int width=0,height=0,count=0;
         float scale=0;
         bool paperLeft=false,paperRight=false,shade=false;
@@ -97,6 +97,7 @@ static class PhoneCheck
             game.Press(Button.Settings);
             draw();
             float cy=top+(height/2f-top)/2-30*scale;
+            hit(middle+95*scale,cy-114*scale,Button.Policy);
             hit(middle+132*scale,cy-40*scale,Button.Audio);
             hit(middle-23*scale,cy+36*scale,Button.Smaller);
             hit(middle+151*scale,cy+36*scale,Button.Bigger);

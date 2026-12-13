@@ -6,7 +6,7 @@ namespace Sky
 {
     public enum Page { Home, Map, Play, Pause, Lost, Won, Settings }
     public enum Button { None, Accept, Map, Home, Previous, Next, Retry, Pause, Audio, Left, Right, Jump,
-        Settings, Smaller, Bigger, DragHandle, Revive, Privacy, Stage }
+        Settings, Smaller, Bigger, DragHandle, Revive, Privacy, Policy, Stage }
 
     public enum AdKind { Reward, Interstitial, Privacy }
     public interface IGameAds
@@ -28,6 +28,7 @@ namespace Sky
         public int Level, World, Unlocked;
         public bool Muted, Left, Right;
         public IGameAds Ads;
+        public Action OpenPolicy;
         public bool AdBusy { get; private set; }
         public bool CanRevive { get { return Page==Page.Lost && Run!=null && !Run.Revived &&
             !AdBusy && Ads!=null && Ads.RewardReady; } }
@@ -156,6 +157,7 @@ namespace Sky
             {
                 case Button.Revive: if(CanRevive) Show(AdKind.Reward); break;
                 case Button.Privacy: if(Page==Page.Settings && Ads!=null && Ads.PrivacyRequired) Show(AdKind.Privacy); break;
+                case Button.Policy: if(Page==Page.Settings && OpenPolicy!=null) OpenPolicy(); break;
                 case Button.Accept: Accept(); break;
                 case Button.Map: Switch(Page.Map); break;
                 case Button.Home: World=Unlocked/10; Switch(Page.Home); break;

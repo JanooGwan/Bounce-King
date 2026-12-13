@@ -1,5 +1,7 @@
 # Good Bounce · 하늘 원정
 
+[공식 홈페이지](https://janoogwan.github.io/) · [개인정보처리방침](https://janoogwan.github.io/privacy/) · [웹사이트 저장소](https://github.com/JanooGwan/janoogwan.github.io)
+
 줄노트에 그린 빨간 공으로 180개 코스를 오르는 게임이다. 공이 발판에 닿으면 자동으로 튀어 오른다. 공중에서 한 번 더 점프해 별을 모으고 깃발이 있는 발판에 착지하자. 화면 아래로 떨어지거나 빨간 가시에 닿으면 같은 코스에서 즉시 재도전할 수 있다.
 
 <img src="docs/home.png" width="240" alt="시작 화면"> <img src="docs/play.png" width="240" alt="새벽 성채"> <img src="docs/night.png" width="240" alt="달빛 탑">
@@ -51,6 +53,7 @@
 - **부활 후 완주**해도 별과 다음 코스 잠금 해제는 저장된다. 최고 시간은 부활 없이 완주한 기록만 인정한다. **다시 도전**은 언제나 무료다.
 - **전면 광고**는 코스를 다섯 번 완주할 때마다 결과 화면에서 다음 코스로 넘어가는 순간에만 시도한다. 같은 코스의 재완주도 센다. 직전 광고 종료 후 180초가 지나지 않았거나 광고가 준비되지 않았으면 바로 넘어간다.
 - 앱을 시작하면 Google UMP로 동의 상태를 확인한다. 광고 요청이 가능한 경우에만 미리 불러온다. 개인정보 옵션이 필요한 경우 설정에 **개인정보 설정**이 표시된다.
+- Unity 게임 설정 상단의 **개인정보처리방침**은 광고 동의 상태와 관계없이 기본 브라우저에서 열린다.
 
 Google Mobile Ads Unity 10.6.0과 Android SDK 24.5.0, UMP 3.2.0을 사용한다. 샘플 앱 ID는 Google Mobile Ads 설정에, 광고 단위 ID는 [AndroidAds.cs](Assets/Sky/AndroidAds.cs)에 있다.
 

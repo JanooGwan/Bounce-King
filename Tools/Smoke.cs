@@ -153,6 +153,18 @@ class Smoke
                 snap("home");
                 press(478,57,Button.Settings);
                 snap("settings");
+                int policyOpens=0;
+                g.OpenPolicy=delegate { policyOpens++; };
+                snap("settings-policy");
+                press(365,96,Button.Policy);
+                g.Ads=new PreviewAds();
+                snap("settings-consent");
+                press(365,96,Button.Policy);
+                if(policyOpens!=2 || g.Page!=Page.Settings || painter.View.Hit(170,326)!=Button.Privacy)
+                    throw new Exception("Policy link and consent options must remain independent");
+                g.Ads=null;
+                g.OpenPolicy=null;
+                snap("settings");
                 press(402,170,Button.Audio);
                 press(421,246,Button.Bigger);
                 var controls=painter.View;

@@ -538,6 +538,7 @@ class Art
         Doodles();
         Type();
         Settings();
+        Label("policy","개인정보처리방침",24,Blue);
         sheet.Save("Assets/Resources/Sky/Art.png",ImageFormat.Png);
         File.WriteAllText("Assets/Resources/Sky/ArtIndex.txt",index.ToString(),new UTF8Encoding(false));
         Console.WriteLine("Notebook sprites: "+packed.Count);
