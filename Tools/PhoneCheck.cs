@@ -74,7 +74,7 @@ static class PhoneCheck
             scale=view.Fit(width-left-right,usable,top,bottom,left,right);
             game.Press(Button.Home);
             draw();
-            hit(width-right-62*scale,top+57*scale,Button.Audio);
+            hit(width-right-62*scale,top+57*scale,Button.Settings);
             game.Press(Button.Map);
             draw();
             hit(middle+108*scale,top+527*usable/960,Button.Stage+5);
@@ -90,6 +90,51 @@ static class PhoneCheck
             hit(middle,height-bottom+1,Button.None);
             hit(left-1,controls,Button.None);
             hit(width-right+1,controls,Button.None);
+            game.Back();
+            draw();
+            hit(middle+155*scale,top+usable/2-178*scale,Button.Settings);
+            game.Press(Button.Settings);
+            draw();
+            float cy=top+340*scale+(usable-960*scale)*0.48f;
+            hit(middle+132*scale,cy-84*scale,Button.Audio);
+            hit(middle-23*scale,cy,Button.Smaller);
+            hit(middle+151*scale,cy,Button.Bigger);
+            hit(middle-23*scale,cy+84*scale,Button.Lower);
+            hit(middle+151*scale,cy+84*scale,Button.Raise);
+            hit(middle,cy+183*scale,Button.Accept);
+            game.Press(Button.Smaller);
+            game.Press(Button.Smaller);
+            game.Press(Button.Lower);
+            for(int size=0;size<5;size++)
+            {
+                for(int lift=0;lift<5;lift++)
+                {
+                    if(game.SizeStep!=size || game.LiftStep!=lift) throw new Exception("Settings step");
+                    float y=height-bottom-(lift==0?64:79+(lift-1)*24)*scale;
+                    float edge=(96*(8+size)/20f+5)*scale;
+                    draw();
+                    hit(left+89*scale,y,Button.Left);
+                    hit(left+222*scale,y,Button.Right);
+                    hit(width-right-91*scale,y,Button.Jump);
+                    hit(left+89*scale,y-edge,Button.Left);
+                    hit(left+89*scale,y-edge-6*scale,Button.None);
+                    hit(left+89*scale,height-bottom+1,Button.None);
+                    game.Accept();
+                    game.Accept();
+                    draw();
+                    hit(left+89*scale,y-edge,Button.Left);
+                    hit(left+89*scale,y-edge-6*scale,Button.Jump);
+                    hit(left+222*scale,y,Button.Right);
+                    game.Back();
+                    game.Press(Button.Settings);
+                    if(lift<4) game.Press(Button.Raise);
+                }
+                for(int k=0;k<4;k++) game.Press(Button.Lower);
+                if(size<4) game.Press(Button.Bigger);
+            }
+            game.Press(Button.Smaller);
+            game.Press(Button.Smaller);
+            game.Press(Button.Raise);
             game.Back();
             draw();
             hit(middle,top+usable/2+100*scale,Button.Accept);
@@ -118,6 +163,7 @@ static class PhoneCheck
         }
         if(game.Run!=run || game.Page!=Page.Won || run.Stars!=3)
             throw new Exception("Resize during play");
+        Console.WriteLine("Verified {0} control layouts in preview and play",cases*25);
         Console.WriteLine("Phone layouts {0}, peak quads {1}, safe area and controls OK",cases,peak);
     }
 }

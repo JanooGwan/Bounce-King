@@ -199,7 +199,11 @@ sealed class Desktop : Form
         game.Press(pointer);
         RefreshClock();
     }
-    protected override void OnMouseUp(MouseEventArgs e) { pointer=Button.None; }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        pointer=Button.None;
+        if(game.Preview!=Button.None) { game.Preview=Button.None; Invalidate(); }
+    }
     protected override bool IsInputKey(Keys key)
     {
         return key==Keys.Left || key==Keys.Right || base.IsInputKey(key);
@@ -209,7 +213,7 @@ sealed class Desktop : Form
         if(!held.Add(e.KeyCode)) return;
         Page before=game.Page;
         if(e.KeyCode==Keys.Escape) game.Back();
-        if(e.KeyCode==Keys.R && game.Run!=null && game.Page!=Page.Home && game.Page!=Page.Map)
+        if(e.KeyCode==Keys.R && game.Run!=null && game.Page!=Page.Home && game.Page!=Page.Map && game.Page!=Page.Settings)
             game.Start(game.Level);
         if(e.KeyCode==Keys.Space || e.KeyCode==Keys.Enter) game.Accept();
         if(before!=game.Page) RefreshClock();
@@ -218,6 +222,7 @@ sealed class Desktop : Form
     protected override void OnDeactivate(EventArgs e)
     {
         held.Clear();
+        if(game.Preview!=Button.None) { game.Preview=Button.None; Invalidate(); }
         pointer=Button.None;
         if(game.Page==Page.Play) { game.Back(); RefreshClock(); }
         base.OnDeactivate(e);

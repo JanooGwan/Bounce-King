@@ -163,7 +163,7 @@ namespace Sky
         {
             targets.Clear();
             Run r=game.Run;
-            bool field=game.Page!=Page.Home && game.Page!=Page.Map;
+            bool field=game.Page!=Page.Home && game.Page!=Page.Map && game.Page!=Page.Settings;
             float offset=field?(r.PreviousCamera+(r.Camera-r.PreviousCamera)*game.Fraction)*0.45f%480:0;
             // Overlap the filtered edges at fractional phone scales.
             float tileHeight=height>960 || top+bottom>0 ? 482 : 481;
@@ -173,6 +173,7 @@ namespace Sky
                 Paper(edge-240,tileHeight);
             if(game.Page==Page.Home) Home();
             else if(game.Page==Page.Map) Map();
+            else if(game.Page==Page.Settings) Settings();
             else
             {
                 Field(game.Run);
@@ -200,7 +201,7 @@ namespace Sky
             Pic("star",77-side,57,32,32);
             if(total!=lastTotal) { totalLabel=total+"/"+(Course.Count*3); lastTotal=total; }
             Number(totalLabel,164-side,57,23);
-            Icon(Button.Audio,game.Muted?"silent":"sound",478+side,57,42);
+            Icon(Button.Settings,"gear",478+side,57,44);
             float middle=Extra*0.5f;
             Pic("logo",280,221+Extra*0.23f,419,226);
             Pic("cloud",106,410+middle,92,47,0.80f);
@@ -229,7 +230,7 @@ namespace Sky
             Pic("highlight",270,62,170,34);
             Pic(Margins[game.World%Margins.Length],396,title-5,49,47);
             Icon(Button.Home,"left",59-side,59,36);
-            Icon(Button.Audio,game.Muted?"silent":"sound",481+side,59,36);
+            Icon(Button.Settings,"gear",481+side,59,40);
             Label("코스 선택",270,60,25);
             Label(Worlds[game.World],262,title,32);
             if(game.World>0) Icon(Button.Previous,"left",66,title,36);
@@ -337,22 +338,78 @@ namespace Sky
                 if(hint!=null)
                 {
                     float hintY=height-178+Math.Min(bottom,20);
+                    if(hintY+23>ControlY-ControlDiameter/2) hintY=122;
                     Pic("highlight",270,hintY,Math.Max(246,sprites[hint].W*23f/sprites[hint].H+42),40,0.83f);
                     Label(hint,270,hintY,23);
                 }
             }
 
-            float controls=height-79;
-            float opacity=baseY-r.Y>controls-63?0.38f:0.98f;
-            Pic(game.Left?"down":"control",89-side,controls,96,96,opacity);
-            Pic(game.Right?"down":"control",222-side,controls,96,96,opacity);
-            Pic("left",89-side,controls,43,43);
-            Pic("right",222-side,controls,43,43);
-            Pic(r.Charged?"jump":"down",449+side,controls,96,96,opacity);
-            Pic("up",449+side,controls,43,43);
-            Area(Button.Left,89-side,controls,132,112);
-            Area(Button.Right,222-side,controls,132,112);
-            Area(Button.Jump,449+side,controls,150,112);
+            Controls(false,baseY-r.Y);
+        }
+
+        float ControlDiameter { get { return 96*(8+game.SizeStep)/10f; } }
+        float ControlY { get { return height-79-(game.LiftStep==0?-15:(game.LiftStep-1)*24); } }
+
+        // Settings and play share the exact same artwork, anchors and hit boxes.
+        void Controls(bool preview,float ballY)
+        {
+            float d=ControlDiameter, y=ControlY;
+            float opacity=!preview && ballY>y-d/2-15 ? 0.38f:0.98f;
+            bool left=preview?game.Preview==Button.Left:game.Left;
+            bool right=preview?game.Preview==Button.Right:game.Right;
+            bool charged=preview?game.Preview!=Button.Jump:game.Run.Charged;
+            float arrow=d*43/96;
+            Pic(left?"down":"control",89-side,y,d,d,opacity);
+            Pic(right?"down":"control",222-side,y,d,d,opacity);
+            Pic("left",89-side,y,arrow,arrow);
+            Pic("right",222-side,y,arrow,arrow);
+            Pic(charged?"jump":"down",449+side,y,d,d,opacity);
+            Pic("up",449+side,y,arrow,arrow);
+            // Leave a small finger margin without overlapping adjacent buttons.
+            float w=d+36, h=Math.Min(d+16,2*(height-y));
+            float clip=Math.Max(0,(w-132)/2);
+            Area(Button.Left,89-side-clip/2,y,w-clip,h);
+            Area(Button.Right,222-side+clip/2,y,w-clip,h);
+            Area(Button.Jump,449+side,y,d+54,h);
+        }
+
+        void Adjuster(string caption,float y,int value,Button less,Button more,string a,string b)
+        {
+            Label(caption,150,y,24);
+            float low=value==0?0.28f:1, high=value==4?0.28f:1;
+            Pic("control",247,y,54,54,low);
+            Pic(a,247,y,25,25,low);
+            Pic("control",421,y,54,54,high);
+            Pic(b,421,y,25,25,high);
+            for(int i=0;i<5;i++)
+            {
+                float d=i==value?22:12;
+                Pic(i==value?"down":"control",294+i*20,y,d,d,i==value?1:0.68f);
+            }
+            if(value>0) Area(less,247,y,76,76);
+            if(value<4) Area(more,421,y,76,76);
+        }
+
+        void Settings()
+        {
+            float cy=340+Extra*0.48f;
+            Pic("modal",270,cy,458,542);
+            Pic("highlight",270,cy-174,148,36);
+            Pic("gear",227,cy-177,33,33);
+            Label("설정",291,cy-177,32);
+            float audioY=cy-84;
+            Pic(game.Muted?"silent":"sound",126,audioY,33,33);
+            Label("소리",170,audioY,24);
+            Label(game.Muted?"끔":"켬",334,audioY,22);
+            Pic(game.Muted?"switchOff":"switchOn",402,audioY,84,46);
+            Area(Button.Audio,270,audioY,358,76);
+            Adjuster("버튼 크기",cy,game.SizeStep,Button.Smaller,Button.Bigger,"minus","plus");
+            Adjuster("버튼 위치",cy+84,game.LiftStep,Button.Lower,Button.Raise,"lower","up");
+            Bar(Button.Accept,"완료",270,cy+183,316,78,true);
+            float note=ControlY-107;
+            Label("미리보기",270,note,21);
+            Pic("underline",270,note+17,92,12);
+            Controls(true,0);
         }
 
         void Overlay(Run r)
@@ -366,6 +423,7 @@ namespace Sky
             bool final=won && game.Level==Course.Count-1;
             string headline=paused?"잠시 멈춤":won?(final?"전체 완주":"코스 완주"):
                 r.End==Result.Fall?"앗, 떨어졌다!":"앗, 가시!";
+            if(paused) Icon(Button.Settings,"gear",425,center-178,40);
             Label(headline,270,center-178,32);
             Stars(r.Stars,270,center-105,43);
             Number(r.Time.ToString("0.00",CultureInfo.InvariantCulture),270,center-35,34);

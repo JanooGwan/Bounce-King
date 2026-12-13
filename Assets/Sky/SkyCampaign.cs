@@ -89,7 +89,9 @@ namespace Sky
         void Pointer(Vector2 position,bool down,ref bool left,ref bool right)
         {
             Button b=view.Hit(position.x/scale,(screenHeight-position.y)/scale);
-            if(b==Button.Left) left=true;
+            if(game.Page==Page.Settings && (b==Button.Left || b==Button.Right || b==Button.Jump))
+                game.Press(b);
+            else if(b==Button.Left) left=true;
             else if(b==Button.Right) right=true;
             else if(down) game.Press(b);
         }
@@ -100,6 +102,9 @@ namespace Sky
             Page last=game.Page;
             int world=game.World;
             bool muted=game.Muted;
+            int size=game.SizeStep, lift=game.LiftStep;
+            Button preview=game.Preview;
+            game.Preview=Button.None;
             bool left=Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A);
             bool right=Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D);
             if(Input.GetKeyDown(KeyCode.Escape))
@@ -107,7 +112,7 @@ namespace Sky
                 if(game.Page==Page.Home) Application.Quit();
                 else game.Back();
             }
-            else if(Input.GetKeyDown(KeyCode.R) && game.Page!=Page.Home && game.Page!=Page.Map)
+            else if(Input.GetKeyDown(KeyCode.R) && game.Page!=Page.Home && game.Page!=Page.Map && game.Page!=Page.Settings)
                 game.Start(game.Level);
             else if(Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
                 game.Accept();
@@ -129,6 +134,7 @@ namespace Sky
 
             game.Tick(Time.unscaledDeltaTime,(right?1:0)-(left?1:0),false);
             bool redraw=dirty || last!=game.Page || world!=game.World || muted!=game.Muted ||
+                size!=game.SizeStep || lift!=game.LiftStep || preview!=game.Preview ||
                 game.Page==Page.Home || game.Page==Page.Play;
             // Keep polling input every Update. Only skip renders on unchanged static pages.
             bool resting=!redraw;

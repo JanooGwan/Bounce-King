@@ -4,8 +4,9 @@ using System.Globalization;
 
 namespace Sky
 {
-    public enum Page { Home, Map, Play, Pause, Lost, Won }
-    public enum Button { None, Accept, Map, Home, Previous, Next, Retry, Pause, Audio, Left, Right, Jump, Stage }
+    public enum Page { Home, Map, Play, Pause, Lost, Won, Settings }
+    public enum Button { None, Accept, Map, Home, Previous, Next, Retry, Pause, Audio, Left, Right, Jump,
+        Settings, Smaller, Bigger, Lower, Raise, Stage }
 
     public sealed class Game
     {
@@ -18,6 +19,17 @@ namespace Sky
         public readonly float[] Times = new float[Course.Count];
         public int Level, World, Unlocked;
         public bool Muted, Left, Right;
+        public int SizeStep { get; private set; }
+        public int LiftStep { get; private set; }
+        public Button Preview;
+        Page previousPage;
+
+        public Game()
+        {
+            SizeStep=2;
+            LiftStep=1;
+        }
+
         public Action<Cue> Audio;
         public Action<string> Store;
         public float Clock;
@@ -43,6 +55,7 @@ namespace Sky
         void Switch(Page page)
         {
             Page = page;
+            Preview=Button.None;
             Left = Right = jump = false;
         }
 
@@ -50,7 +63,8 @@ namespace Sky
 
         public void Back()
         {
-            if (Page == Page.Play) Switch(Page.Pause);
+            if (Page == Page.Settings) Switch(previousPage);
+            else if (Page == Page.Play) Switch(Page.Pause);
             else if (Page == Page.Pause) Switch(Page.Play);
             else if (Page == Page.Map) { World=Unlocked/10; Switch(Page.Home); }
             else if (Page != Page.Home) Switch(Page.Map);
@@ -64,6 +78,7 @@ namespace Sky
                 case Page.Map:
                     if (World*10 <= Unlocked) Start(Math.Min(World*10+9,Unlocked));
                     break;
+                case Page.Settings:
                 case Page.Pause: Back(); break;
                 case Page.Lost: Start(Level); break;
                 case Page.Won:
@@ -77,6 +92,18 @@ namespace Sky
         public void Press(Button id)
         {
             if (id == Button.None) return;
+            if (Page==Page.Settings && (id==Button.Left || id==Button.Right || id==Button.Jump))
+            {
+                Preview=id;
+                return;
+            }
+            if (id==Button.Audio)
+            {
+                Muted=!Muted;
+                Play(Cue.Tap);
+                Persist();
+                return;
+            }
             if (id >= Button.Stage) { Start(World*10+(int)id-(int)Button.Stage); return; }
             if (id != Button.Jump && id != Button.Left && id != Button.Right) Play(Cue.Tap);
             switch (id)
@@ -89,8 +116,26 @@ namespace Sky
                 case Button.Pause: Back(); break;
                 case Button.Retry: Start(Level); break;
                 case Button.Jump: jump=true; break;
-                case Button.Audio: Muted=!Muted; Persist(); break;
+                case Button.Settings:
+                    if(Page==Page.Home || Page==Page.Map || Page==Page.Pause)
+                    {
+                        previousPage=Page;
+                        Switch(Page.Settings);
+                    }
+                    break;
+                case Button.Smaller: Adjust(SizeStep-1,LiftStep); break;
+                case Button.Bigger: Adjust(SizeStep+1,LiftStep); break;
+                case Button.Lower: Adjust(SizeStep,LiftStep-1); break;
+                case Button.Raise: Adjust(SizeStep,LiftStep+1); break;
             }
+        }
+
+        void Adjust(int size,int lift)
+        {
+            if(Page!=Page.Settings || size<0 || size>4 || lift<0 || lift>4) return;
+            SizeStep=size;
+            LiftStep=lift;
+            Persist();
         }
 
         public void Tick(float seconds, int axis, bool tap)
@@ -131,6 +176,7 @@ namespace Sky
         public string Save()
         {
             var data = new StringBuilder(Muted ? "1" : "0");
+            data.Append(",").Append(SizeStep).Append(",").Append(LiftStep);
             for (int i=0; i<Times.Length && Times[i]>0; i++)
                 data.Append("|").Append(Best[i]).Append(",").Append(Times[i].ToString("R", CultureInfo.InvariantCulture));
             return data.ToString();
@@ -140,7 +186,12 @@ namespace Sky
         {
             if (String.IsNullOrEmpty(data)) return;
             string[] entries=data.Split('|');
-            Muted=entries[0]=="1";
+            // Older saves contain only the mute flag before the first pipe.
+            string[] prefs=entries[0].Split(',');
+            Muted=prefs[0]=="1";
+            int size,lift;
+            SizeStep=prefs.Length>1 && int.TryParse(prefs[1],out size) && size>=0 && size<=4 ? size : 2;
+            LiftStep=prefs.Length>2 && int.TryParse(prefs[2],out lift) && lift>=0 && lift<=4 ? lift : 1;
             for(int i=1; i<entries.Length && i<=Course.Count; i++)
             {
                 string[] pair=entries[i].Split(',');

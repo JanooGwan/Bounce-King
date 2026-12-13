@@ -35,9 +35,56 @@ static class Check
         Console.WriteLine("One-way, ceiling, side and top collisions OK");
     }
 
+    static void CheckSettings()
+    {
+        var g=new Game();
+        g.Load("1|3,7.25|2,9");
+        Require(g.Muted && g.SizeStep==2 && g.LiftStep==1 && g.Unlocked==2,"old save settings");
+        string saved=null;
+        g.Store=data=>saved=data;
+        int sounds=0;
+        g.Audio=delegate { sounds++; };
+        g.Press(Button.Settings);
+        Require(g.Page==Page.Settings && sounds==0,"settings from home");
+        g.Press(Button.Audio);
+        Require(!g.Muted && sounds==1,"turn sound on");
+        g.Press(Button.Audio);
+        Require(g.Muted && sounds==1,"turn sound off");
+        for(int i=0;i<8;i++) { g.Press(Button.Bigger); g.Press(Button.Raise); }
+        Require(g.SizeStep==4 && g.LiftStep==4 && sounds==1,"upper bounds");
+        var loaded=new Game();
+        loaded.Load(saved);
+        Require(loaded.SizeStep==4 && loaded.LiftStep==4 && loaded.Muted &&
+            loaded.Unlocked==2 && loaded.Times[0]==7.25f && loaded.Best[1]==2,"saved controls and scores");
+        for(int i=0;i<8;i++) { g.Press(Button.Smaller); g.Press(Button.Lower); }
+        Require(g.SizeStep==0 && g.LiftStep==0,"lower bounds");
+        g.Accept();
+        Require(g.Page==Page.Home,"settings close");
+        g.Press(Button.Map);
+        g.Press(Button.Next);
+        g.Press(Button.Settings);
+        g.Back();
+        Require(g.Page==Page.Map && g.World==1,"return to selected world");
+        g.Start(0);
+        g.Tick(0.05f,0,false);
+        g.Back();
+        Run run=g.Run;
+        float time=run.Time;
+        g.Press(Button.Settings);
+        g.Press(Button.Jump);
+        g.Tick(0.1f,1,true);
+        g.Accept();
+        Require(g.Page==Page.Pause && run==g.Run && run.Time==time && run.Charged,"paused settings");
+        g.Accept();
+        g.Tick(0.02f,0,false);
+        Require(run.Charged && run.Time>time,"no preview jump on resume");
+        Console.WriteLine("Settings bounds, sound, old saves, persistence and return path OK");
+    }
+
     static void Main()
     {
         CheckSurfaces();
+        CheckSettings();
         Require(Course.Count==180,"expected 180 stages");
         string index=System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt");
         int peak=0,samples=0;

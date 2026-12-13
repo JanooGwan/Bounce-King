@@ -468,6 +468,49 @@ class Art
         Fill(Ink,Oval(7,36,5,5));
     }
 
+    static void Settings()
+    {
+        Begin("gear",56,56);
+        var teeth=new PointF[32];
+        for(int i=0;i<teeth.Length;i++)
+        {
+            double a=(i-0.5)*Math.PI/16;
+            float r=i%4<2?25:19;
+            teeth[i]=new PointF(28+r*(float)Math.Cos(a),28+r*(float)Math.Sin(a));
+        }
+        Pencil(teeth,Pale,2.2f);
+        Stroke(Ink,2.8f,teeth,true);
+        Fill(Paper,Oval(28,28,8,8));
+        Stroke(Ink,2.6f,Oval(28,28,8,8));
+
+        foreach(string key in new[]{"switchOn","switchOff"})
+        {
+            Begin(key,84,46);
+            bool on=key=="switchOn";
+            var outline=P(23,4,62,4,71,6,78,13,81,23,78,33,71,40,62,42,
+                23,42,14,40,6,33,3,23,6,13,13,6);
+            Fill(Paper,outline);
+            Pencil(outline,on?Hex("65C798"):Hex("C3C7CD"),3);
+            Stroke(Ink,2.7f,outline,true);
+            var thumb=Oval(on?61:23,23,14,14);
+            Fill(Paper,thumb);
+            Stroke(Ink,2.4f,thumb,true);
+        }
+        foreach(string key in new[]{"minus","plus"})
+        {
+            Begin(key,32,32);
+            L(Ink,3.5f,4,16,28,16);
+            if(key=="plus") L(Ink,3.5f,16,4,16,28);
+        }
+        Begin("lower",32,32);
+        L(Ink,3,5,17,16,28,27,17);
+        L(Ink,3,16,4,16,28);
+
+        foreach(string s in new[]{"설정","소리","버튼 크기","버튼 위치","완료","켬","끔"})
+            Label(s,s,28,Ink);
+        Label("미리보기","미리보기",25,Blue);
+    }
+
     static void Main()
     {
         g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -479,6 +522,7 @@ class Art
         Pads();
         Doodles();
         Type();
+        Settings();
         sheet.Save("Assets/Resources/Sky/Art.png",ImageFormat.Png);
         File.WriteAllText("Assets/Resources/Sky/ArtIndex.txt",index.ToString(),new UTF8Encoding(false));
         Console.WriteLine("Notebook sprites: "+packed.Count);
