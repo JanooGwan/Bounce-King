@@ -5,6 +5,12 @@ using Sky;
 
 class Smoke
 {
+    sealed class PreviewAds : IGameAds
+    {
+        public bool RewardReady { get { return true; } }
+        public bool PrivacyRequired { get { return true; } }
+        public bool TryShow(AdKind kind,Action<bool> done) { return false; }
+    }
     static void Main()
     {
         try { Verify(); }
@@ -201,6 +207,11 @@ class Smoke
                 press(260,575,Button.Accept);
                 for(int i=0;i<120;i++) g.Tick(0.02f,-1,false);
                 snap("fail");
+                g.Ads=new PreviewAds();
+                snap("revive");
+                if(painter.View.Hit(270,490)!=Button.Revive || painter.View.Hit(270,580)!=Button.Accept)
+                    throw new Exception("revive or retry target");
+                g.Ads=null;
                 press(267,580,Button.Accept);
                 for(int i=0;i<Course.Count;i++) g.Record(i,i%4,15);
                 for(int i=0;i<Course.Count;i++)

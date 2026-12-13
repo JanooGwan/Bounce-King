@@ -114,10 +114,115 @@ static class Check
         Console.WriteLine("Settings bounds, sound, old saves, persistence and return path OK");
     }
 
+    sealed class Ads : IGameAds
+    {
+        public bool RewardReady { get; set; }
+        public bool PrivacyRequired { get { return false; } }
+        public bool Available=true;
+        public AdKind Last;
+        public Action<bool> Finish;
+        public int Requests;
+        public bool TryShow(AdKind kind,Action<bool> done)
+        {
+            Requests++;
+            Last=kind;
+            if(!Available) return false;
+            Finish=done;
+            return true;
+        }
+    }
+
+    static void Win(Game game)
+    {
+        for(int i=0;i<7200 && game.Page==Page.Play;i++)
+            game.Tick(Run.Dt,Pilot.Axis(game.Run),Pilot.Tap(game.Run));
+        Require(game.Page==Page.Won,"finish after ad");
+    }
+
+    static void CheckAds()
+    {
+        var ads=new Ads();
+        var g=new Game { Ads=ads };
+        g.Start(0);
+        while(g.Run.Last<2 && g.Page==Page.Play && g.Run.Time<5)
+            g.Tick(Run.Dt,Pilot.Axis(g.Run),Pilot.Tap(g.Run));
+        Run r=g.Run;
+        int landing=r.Last;
+        Require(landing==2 && r.Stars>0,"revive setup");
+        r.End=Result.Fall;
+        g.Tick(Run.Dt,0,false);
+        g.Press(Button.Revive);
+        Require(!g.CanRevive && ads.Requests==0,"no reward when unloaded");
+        ads.RewardReady=true;
+        g.Press(Button.Revive);
+        float clock=g.Clock;
+        g.Accept(); g.Back(); g.Press(Button.Map); g.Tick(5,1,true);
+        Require(ads.Last==AdKind.Reward && g.AdBusy && g.Clock==clock && g.Page==Page.Lost,"ad input leak");
+        var skipped=ads.Finish;
+        skipped(false);
+        Require(!g.AdBusy && !r.Revived && g.Page==Page.Lost,"unearned revive");
+        g.Press(Button.Revive);
+        skipped(true);
+        Require(g.AdBusy,"late callback");
+        ads.Finish(true);
+        Require(g.Page==Page.Play && r.Revived && r.X==r.Pads[landing].X && r.Y==r.Pads[landing].Y &&
+            r.Charged && r.Stars==1 && !g.AdBusy,"checkpoint");
+        Win(g);
+        Require(g.Times[0]==0 && g.Best[0]==3 && g.Unlocked==1,"assisted record");
+        var loaded=new Game { Ads=ads };
+        loaded.Load(g.Save());
+        Require(loaded.Times[0]==0 && loaded.Unlocked==1 && loaded.Best[0]==3,"assisted load");
+        for(int i=1;i<=4;i++) { loaded.Start(i); Win(loaded); loaded.Accept(); }
+        Require(ads.Requests==2 && loaded.Level==5,"reward cooldown");
+        loaded.Record(0,2,11);
+        loaded.Record(0,3,0);
+        Require(loaded.Times[0]==11,"preserve unassisted time");
+        g.Start(0);
+        r.End=Result.Spike;
+        g.Tick(Run.Dt,0,false);
+        g.Press(Button.Revive);
+        ads.Finish(true);
+        r.End=Result.Fall;
+        g.Tick(Run.Dt,0,false);
+        Require(!g.CanRevive,"only one revive");
+        g.Accept();
+        Require(!g.Run.Revived && g.Page==Page.Play && ads.Requests==3,"free retry");
+
+        ads=new Ads();
+        g=new Game { Ads=ads };
+        g.Start(0);
+        for(int i=0;i<4;i++) { Win(g); g.Accept(); }
+        Require(ads.Requests==0,"early interstitial");
+        loaded=new Game { Ads=ads };
+        loaded.Load(g.Save());
+        loaded.Accept();
+        Win(loaded);
+        Require(ads.Requests==0,"wait for next course");
+        loaded.Accept();
+        Require(ads.Last==AdKind.Interstitial && loaded.AdBusy && loaded.Level==4,"fifth completion");
+        ads.Finish(true);
+        ads.Finish(true);
+        Require(loaded.Level==5 && loaded.Page==Page.Play,"one transition");
+        for(int i=5;i<10;i++) { Win(loaded); loaded.Accept(); }
+        Require(ads.Requests==1,"interstitial cooldown");
+        foreach(bool ready in new[]{false,true})
+        {
+            g=new Game { Ads=ads };
+            ads.Available=ready;
+            g.Load("0,2,1,,4,0");
+            g.Start(0);
+            Win(g); g.Accept();
+            if(ready) ads.Finish(false);
+            Require(g.Level==1 && !g.AdBusy && g.Page==Page.Play,"no fill or show failure");
+        }
+        Console.WriteLine("Reward, skip, checkpoint, save, cooldown, no fill and fifth-clear ads OK");
+    }
+
     static void Main()
     {
         CheckSurfaces();
         CheckSettings();
+        CheckAds();
         Require(Course.Count==180,"expected 180 stages");
         string index=System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt");
         int peak=0,samples=0;

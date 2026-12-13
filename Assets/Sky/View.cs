@@ -457,7 +457,12 @@ namespace Sky
             Pic(game.Muted?"switchOff":"switchOn",402,audioY,84,46);
             Area(Button.Audio,270,audioY,358,76);
             SizeAdjuster(cy+36);
-            Bar(Button.Accept,"완료",270,cy+116,316,72,true);
+            if(game.Ads!=null && game.Ads.PrivacyRequired)
+            {
+                Bar(Button.Privacy,"privacy",170,cy+116,170,58);
+                Bar(Button.Accept,"완료",364,cy+116,162,72,true);
+            }
+            else Bar(Button.Accept,"완료",270,cy+116,316,72,true);
             Label("dragHint",270,Midline-31,24);
             for(int i=-2;i<=2;i++) Pic("dash",270+i*96,Midline,90,12,Dragging?1:0.54f);
             Controls(true,0);
@@ -478,7 +483,15 @@ namespace Sky
             Label(headline,270,center-178,32);
             Stars(r.Stars,270,center-105,43);
             Number(r.Time.ToString("0.00",CultureInfo.InvariantCulture),270,center-35,34);
-            if(game.Times[game.Level]>0)
+            if(game.CanRevive)
+            {
+                Label("revive",270,center+10,26);
+                Pic("underline",270,center+26,164,12);
+                Label("assisted",270,center+44,17);
+                Area(Button.Revive,270,center+19,286,68);
+            }
+            else if(r.Revived) Label("assisted",270,center+13,22);
+            else if(game.Times[game.Level]>0)
             {
                 Label("최고 기록",217,center+13,19);
                 Number(game.Times[game.Level].ToString("0.00",CultureInfo.InvariantCulture),325,center+13,20);

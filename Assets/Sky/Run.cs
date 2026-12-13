@@ -14,6 +14,8 @@ namespace Sky
         public float PreviousX,PreviousY,PreviousCamera;
         public int Stars, Last;
         public bool Charged;
+        public bool Revived { get; private set; }
+        int checkpoint;
         public Result End;
         public Action<Cue> Sound;
 
@@ -40,8 +42,33 @@ namespace Sky
             LastStar=-1;
             Charged=true;
             End=Result.None;
+            Revived=false;
+            checkpoint=0;
             FirstPad=PadLimit=Last=Stars=0;
             AdvanceWindow();
+        }
+
+        internal void Revive()
+        {
+            if(Revived || (End!=Result.Fall && End!=Result.Spike)) return;
+            Revived=true;
+            // Keep picked stars and the moving platforms' clock. A broken pad
+            // above the checkpoint must be usable again to finish the route.
+            for(int i=checkpoint;i<Pads.Length;i++)
+            {
+                Pad p=Pads[i];
+                if(p.Kind==Kind.Fragile) { p.Gone=false; p.BreakAt=0; }
+                if(p.Kind==Kind.Ferry) p.X=p.FerryX(Time,i);
+            }
+            Last=checkpoint;
+            X=PreviousX=Pads[checkpoint].X;
+            Camera=PreviousCamera=Y=PreviousY=Pads[checkpoint].Y;
+            FirstPad=PadLimit=0;
+            AdvanceWindow();
+            Speed=842;
+            Charged=true;
+            LastStar=-1;
+            End=Result.None;
         }
 
         // Pads are ordered by height and the camera can only climb. Include
@@ -126,6 +153,7 @@ namespace Sky
                 if (Speed >= 0 || PreviousY < p.Y || dy > 0 || Math.Abs(dx)>=edge) continue;
 
                 Last = i;
+                if(p.Kind==Kind.Cloud || p.Kind==Kind.Solid || p.Kind==Kind.Ferry) checkpoint=i;
                 Y = p.Y;
                 Speed = 842;
                 Charged = true;

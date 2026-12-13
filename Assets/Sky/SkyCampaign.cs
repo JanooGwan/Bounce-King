@@ -20,6 +20,10 @@ namespace Sky
         AudioSource speaker;
         View view;
         float scale;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        TestAds ads;
+        bool returningFromAd;
+#endif
 
         void Awake()
         {
@@ -50,6 +54,10 @@ namespace Sky
                 clips[(int)cue]=clip;
             }
             game.Audio=cue=>speaker.PlayOneShot(clips[(int)cue]);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ads=new TestAds(()=>dirty=true);
+            game.Ads=ads;
+#endif
         }
 
         static string LoadProgress()
@@ -95,6 +103,9 @@ namespace Sky
 
         void OnDestroy()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ads?.Dispose();
+#endif
             Application.targetFrameRate=previousRate;
             if(!Application.isMobilePlatform) QualitySettings.vSyncCount=previousVSync;
             OnDemandRendering.renderFrameInterval=previousInterval;
@@ -147,6 +158,16 @@ namespace Sky
         void Update()
         {
             if(!Fit()) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(game.AdBusy) return;
+            ads.Poll(game.Page);
+            if(returningFromAd)
+            {
+                dirty=true;
+                if(Input.touchCount==0 && !Input.GetMouseButton(0)) returningFromAd=false;
+                return;
+            }
+#endif
             Page last=game.Page;
             int world=game.World;
             bool muted=game.Muted;
@@ -182,6 +203,14 @@ namespace Sky
                 Pointer(MouseId,Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0),ref left,ref right);
             else if(view.Dragging) view.CancelDrag();
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(game.AdBusy)
+            {
+                returningFromAd=true;
+                speaker.Stop();
+                return;
+            }
+#endif
             game.Tick(Time.unscaledDeltaTime,(right?1:0)-(left?1:0),false);
             bool redraw=dirty || last!=game.Page || world!=game.World || muted!=game.Muted ||
                 size!=game.SizeStep || dragging!=view.Dragging || (dragging && previousY!=view.ControlY) ||

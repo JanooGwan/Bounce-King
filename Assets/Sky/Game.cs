@@ -6,7 +6,15 @@ namespace Sky
 {
     public enum Page { Home, Map, Play, Pause, Lost, Won, Settings }
     public enum Button { None, Accept, Map, Home, Previous, Next, Retry, Pause, Audio, Left, Right, Jump,
-        Settings, Smaller, Bigger, DragHandle, Stage }
+        Settings, Smaller, Bigger, DragHandle, Revive, Privacy, Stage }
+
+    public enum AdKind { Reward, Interstitial, Privacy }
+    public interface IGameAds
+    {
+        bool RewardReady { get; }
+        bool PrivacyRequired { get; }
+        bool TryShow(AdKind kind,Action<bool> finished);
+    }
 
     public sealed class Game
     {
@@ -19,6 +27,13 @@ namespace Sky
         public readonly float[] Times = new float[Course.Count];
         public int Level, World, Unlocked;
         public bool Muted, Left, Right;
+        public IGameAds Ads;
+        public bool AdBusy { get; private set; }
+        public bool CanRevive { get { return Page==Page.Lost && Run!=null && !Run.Revived &&
+            !AdBusy && Ads!=null && Ads.RewardReady; } }
+        int clears,completed,request;
+        long nextBreak;
+        bool breakDue;
         public int SizeStep { get; private set; }
         public int LiftStep { get; private set; }
         // Null keeps the original five fixed offsets until the first drag.
@@ -40,7 +55,7 @@ namespace Sky
 
         public void Start(int index)
         {
-            if (index < 0 || index > Unlocked) return;
+            if (AdBusy || index < 0 || index > Unlocked) return;
             World = index/10;
             if(Run!=null && Level==index) Run.Restart();
             else
@@ -63,6 +78,7 @@ namespace Sky
 
         public void Back()
         {
+            if(AdBusy) return;
             if (Page == Page.Settings) Switch(previousPage);
             else if (Page == Page.Play) Switch(Page.Pause);
             else if (Page == Page.Pause) Switch(Page.Play);
@@ -72,6 +88,7 @@ namespace Sky
 
         public void Accept()
         {
+            if(AdBusy) return;
             switch (Page)
             {
                 case Page.Home: Start(Unlocked); break;
@@ -82,16 +99,49 @@ namespace Sky
                 case Page.Pause: Back(); break;
                 case Page.Lost: Start(Level); break;
                 case Page.Won:
-                    if (Level+1 < Course.Count) Start(Level+1);
-                    else Switch(Page.Map);
+                    if(breakDue && DateTime.UtcNow.Ticks>=nextBreak && Show(AdKind.Interstitial)) break;
+                    NextLevel();
                     break;
                 case Page.Play: jump=true; break;
             }
         }
 
+        void NextLevel()
+        {
+            if(Level+1<Course.Count) Start(Level+1);
+            else Switch(Page.Map);
+        }
+
+        bool Show(AdKind kind)
+        {
+            if(Ads==null || AdBusy) return false;
+            int ticket=++request;
+            AdBusy=true;
+            if(Ads.TryShow(kind,delegate(bool success)
+            {
+                if(!AdBusy || ticket!=request) return;
+                AdBusy=false;
+                if(kind==AdKind.Privacy) return;
+                if(success || kind==AdKind.Reward)
+                {
+                    nextBreak=DateTime.UtcNow.AddSeconds(180).Ticks;
+                    Persist();
+                }
+                if(kind==AdKind.Interstitial) NextLevel();
+                else if(success && Page==Page.Lost)
+                {
+                    Run.Revive();
+                    accumulator=0;
+                    Switch(Page.Play);
+                }
+            })) return true;
+            AdBusy=false;
+            return false;
+        }
+
         public void Press(Button id)
         {
-            if (id == Button.None) return;
+            if (AdBusy || id == Button.None) return;
             if (Page==Page.Settings && (id==Button.Left || id==Button.Right || id==Button.Jump || id==Button.DragHandle)) return;
             if (id==Button.Audio)
             {
@@ -104,6 +154,8 @@ namespace Sky
             if (id != Button.Jump && id != Button.Left && id != Button.Right) Play(Cue.Tap);
             switch (id)
             {
+                case Button.Revive: if(CanRevive) Show(AdKind.Reward); break;
+                case Button.Privacy: if(Page==Page.Settings && Ads!=null && Ads.PrivacyRequired) Show(AdKind.Privacy); break;
                 case Button.Accept: Accept(); break;
                 case Button.Map: Switch(Page.Map); break;
                 case Button.Home: World=Unlocked/10; Switch(Page.Home); break;
@@ -140,6 +192,7 @@ namespace Sky
 
         public void Tick(float seconds, int axis, bool tap)
         {
+            if(AdBusy) return;
             Clock += seconds;
             if (Page != Page.Play) return;
             Left = axis < 0;
@@ -155,7 +208,9 @@ namespace Sky
                 if (Run.End == Result.Clear)
                 {
                     Switch(Page.Won);
-                    Record(Level,Run.Stars,Run.Time);
+                    clears=(clears+1)%5;
+                    breakDue=clears==0;
+                    Record(Level,Run.Stars,Run.Revived?0:Run.Time);
                 }
                 else Switch(Page.Lost);
                 break;
@@ -164,9 +219,10 @@ namespace Sky
 
         public void Record(int index, int stars, float time)
         {
-            if(Times[index]>0 && time>=Times[index] && stars<=Best[index]) return;
+            if(Ads==null && index<completed && (time==0 || Times[index]>0 && time>=Times[index]) && stars<=Best[index]) return;
+            completed=Math.Max(completed,index+1);
             Best[index]=Math.Max(Best[index],stars);
-            Times[index]=Times[index] == 0 ? time : Math.Min(Times[index],time);
+            if(time>0) Times[index]=Times[index] == 0 ? time : Math.Min(Times[index],time);
             Unlocked=Math.Min(Course.Count-1,Math.Max(Unlocked,index+1));
             Persist();
         }
@@ -177,9 +233,11 @@ namespace Sky
         {
             var data = new StringBuilder(Muted ? "1" : "0");
             data.Append(",").Append(SizeStep).Append(",").Append(LiftStep);
-            if(Lift.HasValue) data.Append(",").Append(Lift.Value.ToString("R",CultureInfo.InvariantCulture));
-            for (int i=0; i<Times.Length && Times[i]>0; i++)
-                data.Append("|").Append(Best[i]).Append(",").Append(Times[i].ToString("R", CultureInfo.InvariantCulture));
+            data.Append(",");
+            if(Lift.HasValue) data.Append(Lift.Value.ToString("R",CultureInfo.InvariantCulture));
+            data.Append(",").Append(clears).Append(",").Append(nextBreak);
+            for (int i=0; i<completed; i++)
+                data.Append("|").Append(Best[i]).Append(",").Append(Times[i]==0?"-":Times[i].ToString("R", CultureInfo.InvariantCulture));
             return data.ToString();
         }
 
@@ -196,14 +254,18 @@ namespace Sky
             float fraction;
             Lift=prefs.Length>3 && float.TryParse(prefs[3],NumberStyles.Float,CultureInfo.InvariantCulture,out fraction)
                 && fraction>=0 && fraction<=1 ? fraction : (float?)null;
+            if(prefs.Length<5 || !int.TryParse(prefs[4],out clears) || clears<0 || clears>=5) clears=0;
+            if(prefs.Length<6 || !long.TryParse(prefs[5],out nextBreak)) nextBreak=0;
+            completed=0;
             for(int i=1; i<entries.Length && i<=Course.Count; i++)
             {
                 string[] pair=entries[i].Split(',');
                 int stars;
-                float time;
-                if(pair.Length!=2 || !int.TryParse(pair[0],out stars) || stars<0 || stars>3 ||
-                    !float.TryParse(pair[1],NumberStyles.Float,CultureInfo.InvariantCulture,out time) ||
-                    !(time>0 && time<float.MaxValue)) break;
+                float time=0;
+                if(pair.Length!=2 || !int.TryParse(pair[0],out stars) || stars<0 || stars>3) break;
+                if(pair[1]!="-" && (!float.TryParse(pair[1],NumberStyles.Float,CultureInfo.InvariantCulture,out time) ||
+                    !(time>0 && time<float.MaxValue))) break;
+                completed=i;
                 Best[i-1]=stars;
                 Times[i-1]=time;
                 Unlocked=Math.Min(Course.Count-1,i);
