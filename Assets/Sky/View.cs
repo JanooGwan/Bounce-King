@@ -21,6 +21,8 @@ namespace Sky
         struct Target { public float X,Y,W,H; public Button Id; }
         readonly List<Target> targets=new List<Target>(16);
         static readonly string[] Worlds={"새벽 성채","벚꽃 노을","비취 폭포","달빛 탑","오로라 빙하","일식의 제단"};
+        static readonly string[] Lines={"dash","dash2","dash3"};
+        static readonly string[] Margins={"sun","flower","leaf","moon","snow","planet"};
         static readonly string[] Digits={"0","1","2","3","4","5","6","7","8","9"};
         int lastTotal=-1;
         string totalLabel;
@@ -61,7 +63,7 @@ namespace Sky
             Pic(key,x,y,src.W*height/src.H,height);
         }
 
-        void Number(string s,float x,float y,float h,bool white=false)
+        void Number(string s,float x,float y,float h)
         {
             float width=0;
             foreach(char c in s) width+=c=='.'?h*0.36f:h*0.78f;
@@ -69,7 +71,7 @@ namespace Sky
             foreach(char c in s)
             {
                 float w=c=='.'?h*0.36f:h*0.78f;
-                string key=white?"on"+c:c=='.'?".":c=='/'?"/":Digits[c-'0'];
+                string key=c=='.'?".":c=='/'?"/":Digits[c-'0'];
                 Label(key,x+w/2,y,h);
                 x+=w;
             }
@@ -100,7 +102,8 @@ namespace Sky
 
         void Bar(Button id,string caption,float x,float y,float w,float h,bool primary=false)
         {
-            Pic(primary?"action":w<200?"option":"secondary",x,y,w,h);
+            if(primary) Pic("action",x,y,w,h);
+            else Pic("underline",x,y+h*0.30f,w<200?110:152,16);
             Label(caption,x,y,h<70?21:25);
             Area(id,x,y,w,h);
         }
@@ -119,7 +122,12 @@ namespace Sky
         public void Draw()
         {
             targets.Clear();
-            if(game.Page==Page.Map) Pic("mist",270,480,540,960,0.65f);
+            Run r=game.Run;
+            bool field=game.Page!=Page.Home && game.Page!=Page.Map;
+            float offset=field?(r.PreviousCamera+(r.Camera-r.PreviousCamera)*game.Fraction)*0.45f%480:0;
+            Pic("paper",270,offset+240,540,481);
+            Pic("paper",270,offset+720,540,481);
+            if(offset>0) Pic("paper",270,offset-240,540,481);
             if(game.Page==Page.Home) Home();
             else if(game.Page==Page.Map) Map();
             else
@@ -132,42 +140,49 @@ namespace Sky
         public void MaskEdges()
         {
             // On tall screens keep off-field geometry outside the safe play area.
-            Pic("ink",270,-480,1620,960);
-            Pic("ink",270,1440,1620,960);
-            Pic("ink",-270,480,540,960);
-            Pic("ink",810,480,540,960);
+            Pic("clean",270,-480,1620,960);
+            Pic("clean",270,1440,1620,960);
+            Pic("clean",-270,480,540,960);
+            Pic("clean",810,480,540,960);
         }
 
         void Home()
         {
             int total=0;
             foreach(int n in game.Best) total+=n;
-            Pic("haze",220+115*(float)Math.Sin(game.Clock*0.13),583,735,186,0.68f);
-            Pic("ember",270,474+6*(float)Math.Sin(1.7f*game.Clock),430,430,0.72f);
-            Pic("top",270,193,540,386);
-            Pic("base",270,783,540,354);
-            Pic("counter",113,63,166,52,0.78f);
-            Pic("soundBox",471,63,54,54,0.78f);
-            Pic("star",62,63,26,26);
+            Pic("star",77,57,32,32);
             if(total!=lastTotal) { totalLabel=total+"/180"; lastTotal=total; }
-            Number(totalLabel,142,63,22);
-            Icon(Button.Audio,game.Muted?"silent":"sound",471,63,38);
-            Pic("BOUNCE",270,164,395,75);
-            Pic("KING",270,247,317,91);
-            Pic("rule",270,305,334,20);
-            Bar(Button.Accept,game.Unlocked>0?"on이어하기":"on시작하기",270,720,386,72,true);
-            Bar(Button.Map,"코스 선택",270,810,386,72);
+            Number(totalLabel,150,57,23);
+            Icon(Button.Audio,game.Muted?"silent":"sound",478,57,42);
+            Pic("logo",280,221,419,226);
+            Pic("cloud",106,410,92,47,0.80f);
+            Pic("trail",359,428,123,72);
+            Pic("plane",454,397,103,68);
+            Pic("spark",154,484,22,27);
+            Pic("spark",374,460,18,22);
+            Pic("spark",398,478,10,12);
+            Pic("star",431,551,35,35);
+            Pic("ticks",177,568,48,31);
+            float phase=game.Clock*3.2f;
+            float bounce=Math.Abs((float)Math.Sin(phase));
+            float y=549-75*bounce;
+            Pic("ball",276,y,112,112);
+            Pic("crown",276,y-72,75,50);
+            Pic("slab",276,610,171,27);
+            Pic("ticks",378,586,38,25);
+            Bar(Button.Accept,game.Unlocked>0?"이어하기":"시작하기",275,718,282,83,true);
+            Pic("right",370,718,31,31);
+            Bar(Button.Map,"코스 선택",275,816,274,76);
         }
 
         void Map()
         {
-            Pic("ribbon",270,59,502,74,0.95f);
-            Pic("ribbon",270,172,502,78,0.91f);
-            Pic("counter",270,893,174,52,0.95f);
+            Pic("highlight",270,62,170,34);
+            Pic(Margins[game.World],396,167,49,47);
             Icon(Button.Home,"left",59,59,36);
             Icon(Button.Audio,game.Muted?"silent":"sound",481,59,36);
             Label("코스 선택",270,60,25);
-            Label(Worlds[game.World],270,172,37);
+            Label(Worlds[game.World],262,172,32);
             if(game.World>0) Icon(Button.Previous,"left",66,172,36);
             if(game.World<5) Icon(Button.Next,"right",474,172,36);
             for(int i=0;i<10;i++)
@@ -176,8 +191,8 @@ namespace Sky
                 bool locked=index>game.Unlocked, current=index==game.Unlocked;
                 float x=162+i%2*216;
                 float y=291+i/2*118;
-                Pic(current?"tileOn":"tile",x,y,200,100,locked?0.52f:1);
-                Number((index+1).ToString("00"),x-47,y,27,current);
+                Pic(current?"tileOn":"tile",x,y,200,100,locked?0.37f:1);
+                Number((index+1).ToString("00"),x-47,y,27);
                 if(locked) Pic("lock",x+46,y,18,22);
                 else
                 {
@@ -193,15 +208,15 @@ namespace Sky
         {
             if(game.Level==0)
             {
-                if(game.Run.Last==1) return "실선은 옆으로 돌아서";
-                return game.Run.Time>3.5f?"점선은 아래에서 통과":"좌우 이동  /  탭으로 한 번 더 점프";
+                if(game.Run.Last==1) return "빗금 발판은 옆으로 돌아가요";
+                return game.Run.Time>3.5f?"점선은 밑에서 통과!":"공중에서 톡! 한 번 더 점프";
             }
-            if(game.Level==1) return "실선은 옆으로 돌아서";
-            if(game.Level==2) return "높은 곳은 정점에서 한 번 더";
-            if(game.Level==4) return "화살표는 이동 발판";
+            if(game.Level==1) return "빗금 발판은 옆으로 돌아가요";
+            if(game.Level==2) return "높은 곳은 꼭대기에서 한 번 더";
+            if(game.Level==4) return "화살표 발판은 움직여요";
             if(game.Level==6) return "옆으로 나가서 점프 후 복귀";
-            if(game.Level==10) return "주황 발판은 한 번만";
-            if(game.Level==20) return "빨간 가시는 피하기";
+            if(game.Level==10) return "주황 발판은 한 번만!";
+            if(game.Level==20) return "가시를 피해요";
             return null;
         }
 
@@ -210,50 +225,65 @@ namespace Sky
             float t=game.Fraction;
             float baseY=734+r.PreviousCamera+(r.Camera-r.PreviousCamera)*t;
             float camera=baseY-734;
-            for(int i=0;i<2;i++)
-            {
-                float drift=160*(float)Math.Sin(0.15f*r.Time+3*i);
-                float height=(camera*0.34f+i*610+483)%1220-130;
-                Pic("haze",270+drift,height,672,211,0.67f);
-            }
+            float drift=camera*0.20f;
+            Pic(Margins[game.World],456,(drift+226)%1100-60,80,76,0.41f);
+            Pic("cloud",95,(drift+424)%1100-60,104,53,0.43f);
+            Pic("plane",457,(drift+753)%1100-60,85,56,0.34f);
             float bx=r.PreviousX+(r.X-r.PreviousX)*t;
             float by=baseY-r.PreviousY-(r.Y-r.PreviousY)*t-Run.Radius;
-            Pic(r.Charged?"ember":"ice",bx,by,98,98);
             foreach(Pad p in r.Pads)
             {
                 float y=baseY-p.Y;
                 if(p.Gone || y< -45 || y>1040) continue;
-                if(p.Star) Pic("shine",p.X,y-56+3*(float)Math.Sin(r.Time*3+p.Y),116,98);
-                if(p.Kind==Kind.Ferry) Pic("move",p.X,y+25,49,16);
-                if(p.High) Pic("double",p.X-p.Width/2+12,y+36,16,20);
+                float width=p.Width;
+                if(p.BreakAt>0) width*=Math.Max(0,(p.BreakAt-r.Time)/0.27f);
+                if(width<1) continue;
+                bool fragile=p.Kind==Kind.Fragile;
+                Pic(p.Solid?"slab":fragile?"fragile":Lines[(int)p.Y%3],p.X,y+(p.Solid||fragile?8:4),
+                    width,p.Solid||fragile?24:20);
+                if(p.Kind==Kind.Goal) Pic("flag",p.X+11,y-37,51,78);
+                if(p.Kind==Kind.Thorns) Pic("spikes",p.X+p.SpikeOffset,y-13,43,32);
+                if(p.Star) Pic("star",p.X,y-56+3*(float)Math.Sin(r.Time*3+p.Y),41,41);
+                if(p.Kind==Kind.Ferry) Pic("move",p.X,y+19,49,16);
+                if(p.High) Pic("double",p.X-p.Width/2+12,y+31,16,20);
             }
-            Pic("ribbon",270,50,508,70,0.85f);
-            Label("STAGE",62,35,11);
-            Label(Digits[(game.Level+1)/10],54,60,21);
-            Label(Digits[(game.Level+1)%10],70,60,21);
-            Stars(r.Stars,152,50,19);
-            Timer(r.Time,368,50,21);
-            Icon(Button.Pause,"pause",481,50,29);
-            Pic("faint",270,82,478,2);
+            if(Math.Abs(r.Speed)>540) Pic("speed",bx,by+(r.Speed>0?30:-30),21,21,0.65f);
+            Pic(r.Charged?"ball":"spent",bx,by,40,40);
+            float burst=(r.Time-r.LastStar)*2.6f;
+            if(burst>=0 && burst<1)
+                for(int i=0;i<6;i++)
+                {
+                    double angle=i*Math.PI/3;
+                    float radius=23+burst*40;
+                    Pic("spark",bx+(float)Math.Cos(angle)*radius,by+(float)Math.Sin(angle)*radius,12,14);
+                }
+            Pic("clean",270,39,540,78);
+            Label("STAGE",65,26,15);
+            Label(Digits[(game.Level+1)/10],56,52,24);
+            Label(Digits[(game.Level+1)%10],74,52,24);
+            Stars(r.Stars,168,40,26);
+            Timer(r.Time,369,41,24);
+            Icon(Button.Pause,"pause",482,41,40);
+            Pic("faint",270,78,540,2);
             float progress=Math.Max(0,Math.Min(1,r.Y/r.Pads[r.Pads.Length-1].Y));
-            if(progress>0) Pic("red",31+239*progress,82,478*progress,2);
+            if(progress>0) Pic("red",270*progress,78,540*progress,3);
             if(r.Last<2 && (r.Time<7 || (game.Level==0 && r.Last==1)) && r.Y>=r.Camera)
             {
                 string hint=Hint();
                 if(hint!=null)
                 {
-                    Pic("hint",270,782,Math.Max(246,sprites[hint].W*20f/sprites[hint].H+42),40,0.83f);
-                    Label(hint,270,782,20);
+                    Pic("highlight",270,782,Math.Max(246,sprites[hint].W*23f/sprites[hint].H+42),40,0.83f);
+                    Label(hint,270,782,23);
                 }
             }
 
-            float opacity=baseY-r.Y>818?0.38f:0.74f;
-            Pic(game.Left?"down":"control",89,881,91,82,opacity);
-            Pic(game.Right?"down":"control",222,881,91,82,opacity);
-            Pic("left",89,881,32,32);
-            Pic("right",222,881,32,32);
-            Pic(r.Charged?"jump":"down",449,881,91,82,opacity);
-            Pic("up",449,881,32,32);
+            float opacity=baseY-r.Y>818?0.38f:0.98f;
+            Pic(game.Left?"down":"control",89,881,96,96,opacity);
+            Pic(game.Right?"down":"control",222,881,96,96,opacity);
+            Pic("left",89,881,43,43);
+            Pic("right",222,881,43,43);
+            Pic(r.Charged?"jump":"down",449,881,96,96,opacity);
+            Pic("up",449,881,43,43);
             Area(Button.Left,89,881,132,112);
             Area(Button.Right,222,881,132,112);
             Area(Button.Jump,449,881,150,112);
@@ -262,12 +292,12 @@ namespace Sky
         void Overlay(Run r)
         {
             targets.Clear();
-            Pic("ink",270,480,540,960,0.36f);
+            Pic("ink",270,480,540,960,0.28f);
             Pic("modal",270,480,442,524);
             bool won=game.Page==Page.Won, paused=game.Page==Page.Pause;
             bool final=won && game.Level==Course.Count-1;
             string headline=paused?"잠시 멈춤":won?(final?"전체 완주":"코스 완주"):
-                r.End==Result.Fall?"화면 밖으로 떨어졌어요":"가시에 닿았어요";
+                r.End==Result.Fall?"앗, 떨어졌다!":"앗, 가시!";
             Label(headline,270,302,32);
             Stars(r.Stars,270,375,43);
             Number(r.Time.ToString("0.00",CultureInfo.InvariantCulture),270,445,34);
@@ -276,7 +306,7 @@ namespace Sky
                 Label("최고 기록",217,493,19);
                 Number(game.Times[game.Level].ToString("0.00",CultureInfo.InvariantCulture),325,493,20);
             }
-            Bar(Button.Accept,paused?"on계속하기":won?(final?"on코스 선택":"on다음 코스"):"on다시 도전",270,580,354,75,true);
+            Bar(Button.Accept,paused?"계속하기":won?(final?"코스 선택":"다음 코스"):"다시 도전",270,580,354,75,true);
             if(paused || won) Bar(Button.Retry,"다시 도전",179,665,171,64);
             else Icon(Button.Audio,game.Muted?"silent":"sound",179,665,35);
             Bar(final?Button.Home:Button.Map,final?"처음으로":"코스 선택",361,665,171,64);

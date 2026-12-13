@@ -41,12 +41,28 @@ class Smoke
                 press(162,291,Button.Stage);
                 g.Tick(0.07f,0,false);
                 snap("play");
+                if(painter.View.Hit(89,881)!=Button.Left || painter.View.Hit(222,881)!=Button.Right ||
+                    painter.View.Hit(449,881)!=Button.Jump || painter.View.Hit(210,380)!=Button.Jump)
+                    throw new Exception("Notebook touch zones");
+                using(var small=new Bitmap(360,640))
+                using(var surface=Graphics.FromImage(small))
+                {
+                    painter.Draw(surface,2f/3);
+                    for(int row=1;row<639;row++)
+                        if(small.GetPixel(328,row).A<220) throw new Exception("Paper seam at "+row);
+                }
+                g.Tick(0.02f,0,true);
+                if(g.Run.Charged) throw new Exception("Second jump not spent");
+                snap("spent");
                 for(int i=0;i<150;i++) g.Tick(0.02f,0,false);
                 bool hint=false;
-                var tutorial=new View(g,System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt"),
+                var atlas=System.IO.File.ReadAllLines("Assets/Resources/Sky/ArtIndex.txt");
+                string[] hintRect=Array.Find(atlas,line=>line.StartsWith("공중에서 톡! 한 번 더 점프|")).Split('|');
+                var tutorial=new View(g,String.Join("\n",atlas),
                     delegate(Sky.Region src,float x,float y,float w,float h,float opacity)
                     {
-                        if(y>750 && y<790 && w>200 && h==20) hint=true;
+                        if(src.X==int.Parse(hintRect[1]) && src.Y==int.Parse(hintRect[2]) &&
+                            y>750 && y<790 && h>=20 && x>=0 && x+w<=540 && opacity>0.8f) hint=true;
                     });
                 tutorial.Draw();
                 if(!hint) throw new Exception("First-stage instructions vanished before 3 seconds");

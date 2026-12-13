@@ -38,41 +38,57 @@ static class Check
     static void Main()
     {
         CheckSurfaces();
-        var geometry=new Temple();
-        int vertices=0,triangles=0,samples=0;
-        Require(System.Runtime.InteropServices.Marshal.SizeOf(typeof(Point3))==24,"GPU layout");
+        string index=System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt");
+        int peak=0,samples=0;
+        var regions=new Dictionary<string,Region>();
+        foreach(string line in index.Split('\n'))
+        {
+            if(line.Trim().Length==0) continue;
+            string[] a=line.Split('|');
+            var rect=new Region(int.Parse(a[1]),int.Parse(a[2]),int.Parse(a[3]),int.Parse(a[4]));
+            Require(rect.X>=0 && rect.Y>=0 && rect.X+rect.W<=2048 && rect.Y+rect.H<=1024,"outside atlas "+a[0]);
+            foreach(var b in regions.Values)
+                Require(rect.X+rect.W<=b.X || rect.Y+rect.H<=b.Y || b.X+b.W<=rect.X || b.Y+b.H<=rect.Y,"overlap "+a[0]);
+            regions.Add(a[0],rect);
+        }
+        foreach(string key in new[]{"paper","ball","spent","dash","slab","fragile","flag","spikes"})
+            Require(regions.ContainsKey(key),"missing sketch "+key);
         Action<Game> sample=delegate(Game session)
         {
-            geometry.Build(session);
-            vertices=Math.Max(vertices,geometry.VertexCount);
-            triangles=Math.Max(triangles,geometry.IndexCount/3);
-            samples++;
-            Require(geometry.VertexCount>0 && geometry.IndexCount%3==0,"geometry missing");
-            for(int j=0;j<geometry.IndexCount;j++)
-                if(geometry.Indices[j]>=geometry.VertexCount) Require(false,"GPU index out of range");
-            for(int j=0;j<geometry.VertexCount;j++)
+            int count=0;
+            bool ball=false;
+            var view=new View(session,index,delegate(Region src,float x,float y,float w,float h,float alpha)
             {
-                Point3 point=geometry.Vertices[j];
-                Require(point.U>=0 && point.U<1 && point.V>=0 && point.V<1,"invalid material UV");
-                if(!(point.Z> -900 && point.Z<900 && Math.Abs(point.X)<1200 && Math.Abs(point.Y)<1900))
-                    Require(false,"invalid camera coordinates");
-            }
+                count++;
+                Require(w>0 && h>0 && alpha>=0 && alpha<=1,"invalid draw");
+                if(session.Run!=null && src.Equals(regions[session.Run.Charged?"ball":"spent"])) ball=true;
+            });
+            view.Draw();
+            view.MaskEdges();
+            Require(count<=128 && count>4,"ink batch limit");
+            if(session.Page==Page.Play) Require(ball,"missing player");
+            peak=Math.Max(peak,count);
+            samples++;
         };
         sample(new Game());
-        for(int world=0;world<6;world++)
+        var drawing=new Game();
+        drawing.Start(0);
+        Pad first=drawing.Run.Pads[0];
+        foreach(Kind kind in new[]{Kind.Cloud,Kind.Solid,Kind.Fragile,Kind.Ferry,Kind.Thorns,Kind.Goal})
         {
-            int x=Temple.SkyX(world);
-            Require(x>=0 && x+Temple.SkyWidth<=Temple.SkySize &&
-                Temple.SkyY(1)>=0 && Temple.SkyY(0)+Temple.SkyHeight<=Temple.SkySize,"panorama bounds");
-            var state=new Game { Unlocked=59 };
-            state.Start(world*10);
-            for(int spent=0;spent<=1;spent++)
+            first.Kind=kind;
+            bool baseShown=false,detailShown=false;
+            var view=new View(drawing,index,delegate(Region src,float x,float y,float w,float h,float alpha)
             {
-                state.Run.Charged=spent==0;
-                geometry.Build(state);
-                Point3 orb=geometry.Vertices[geometry.VertexCount-1];
-                Require((int)(orb.U*4)+4*(int)(orb.V*4)==world*2+spent,"wrong orb material");
-            }
+                if(Math.Abs(y+h/2-734)<=8 && w==first.Width)
+                    baseShown=src.Equals(regions[kind==Kind.Solid?"slab":kind==Kind.Fragile?"fragile":"dash"]);
+                if(kind==Kind.Thorns && src.Equals(regions["spikes"])) detailShown=true;
+                if(kind==Kind.Ferry && src.Equals(regions["move"])) detailShown=true;
+                if(kind==Kind.Goal && src.Equals(regions["flag"])) detailShown=true;
+            });
+            view.Draw();
+            Require(baseShown,"wrong pad drawing "+kind);
+            if(kind==Kind.Thorns || kind==Kind.Ferry || kind==Kind.Goal) Require(detailShown,"missing marker "+kind);
         }
         int solids=0, returns=0;
         var shapes = new HashSet<string>();
@@ -138,7 +154,7 @@ static class Check
             }
             Console.WriteLine("All courses cleared at "+fps+" FPS");
         }
-        Console.WriteLine("Mesh samples {0}, peak vertices {1}, peak triangles {2}",samples,vertices,triangles);
+        Console.WriteLine("Notebook samples {0}, peak quads {1}",samples,peak);
 
         var run = new Run(0);
         for (int i=0;i<35;i++) run.Step(0,false);

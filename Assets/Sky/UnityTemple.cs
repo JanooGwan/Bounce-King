@@ -5,7 +5,7 @@ using Object=UnityEngine.Object;
 
 namespace Sky
 {
-    // One background quad, one opaque 3D mesh and one UI atlas. All objects and
+    // A single ordered ink atlas for paper, pencil strokes and controls. All objects and
     // mesh storage live for the scene lifetime, including across retries.
     sealed class UnityTemple : IDisposable
     {
@@ -17,7 +17,7 @@ namespace Sky
             readonly Material material;
             readonly GameObject node;
 
-            public Batch(string name, int vertexCount, int indexCount, int queue, Texture texture,bool opaque=false)
+            public Batch(string name, int vertexCount, int indexCount, Texture texture)
             {
                 node=new GameObject(name);
                 // Rotate from the game's right/down/near coordinates to Unity's axes.
@@ -31,9 +31,9 @@ namespace Sky
                 mesh.SetIndexBufferParams(indexCount,IndexFormat.UInt16);
                 mesh.subMeshCount=1;
                 mesh.bounds=bounds;
-                string shader=opaque?"Sky/TempleStone":"Sky/TempleInk";
-                material=new Material(Resources.Load<Shader>(shader)) {renderQueue=queue};
-                SetTexture(texture);
+                const string shader="Sky/TempleInk";
+                material=new Material(Resources.Load<Shader>(shader)) {renderQueue=4000};
+                material.mainTexture=texture;
                 node.AddComponent<MeshFilter>().sharedMesh=mesh;
                 var renderer=node.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial=material;
@@ -43,8 +43,6 @@ namespace Sky
                 renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;
                 renderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
             }
-
-            public void SetTexture(Texture texture) { material.mainTexture=texture; }
 
             public void Upload<T>(T[] vertices,int count,ushort[] indices,int length) where T:struct
             {
@@ -75,29 +73,21 @@ namespace Sky
             }
         }
 
-        readonly Game game;
-        readonly Temple scene=new Temple();
         readonly Ink[] quads=new Ink[4*128];
         readonly ushort[] triangles=new ushort[6*128];
-        readonly Batch sky,stone,ui;
-        readonly Texture2D[] views={Resources.Load<Texture2D>("Sky/TempleSkies"),Resources.Load<Texture2D>("Sky/TempleDusk")};
+        readonly Batch ui;
         readonly float du,dv;
         int count;
         readonly View view;
         public View View { get { return view; } }
-        int lastWorld=-1;
-        float lastScroll=-1;
 
         public UnityTemple(Game state)
         {
-            game=state;
             var art=Resources.Load<Texture2D>("Sky/Art");
             du=1f/art.width;
             dv=1f/art.height;
-            sky=new Batch("Temple | horizon",4,6,1000,views[0]);
-            stone=new Batch("Temple | geometry",scene.Vertices.Length,scene.Indices.Length,2000,Resources.Load<Texture2D>("Sky/Relics"),true);
-            ui=new Batch("Temple | HUD",quads.Length,triangles.Length,4000,art);
-            view=new View(game,Resources.Load<TextAsset>("Sky/ArtIndex").text,Sprite);
+            ui=new Batch("Notebook",quads.Length,triangles.Length,art);
+            view=new View(state,Resources.Load<TextAsset>("Sky/ArtIndex").text,Sprite);
             for(int i=0;i<128;i++)
             {
                 int v=4*i,j=6*i;
@@ -127,19 +117,6 @@ namespace Sky
 
         public void Draw()
         {
-            scene.Build(game);
-            if(lastWorld!=game.World || lastScroll!=scene.Scroll)
-            {
-                if(lastWorld!=game.World) sky.SetTexture(views[game.World/3]);
-                lastWorld=game.World;
-                lastScroll=scene.Scroll;
-                const float scale=1f/Temple.SkySize;
-                count=0;
-                Quad(0,0,540,960,Temple.SkyX(game.World)*scale,1-Temple.SkyY(scene.Scroll)*scale,
-                    Temple.SkyWidth*scale,Temple.SkyHeight*scale,1);
-                sky.Upload(quads,4,triangles,6);
-            }
-            stone.Upload(scene.Vertices,scene.VertexCount,scene.Indices,scene.IndexCount);
             count=0;
             view.Draw();
             view.MaskEdges();
@@ -149,8 +126,6 @@ namespace Sky
         public void Dispose()
         {
             ui.Dispose();
-            stone.Dispose();
-            sky.Dispose();
         }
     }
 }
