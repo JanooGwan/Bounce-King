@@ -21,7 +21,7 @@ namespace Sky
         View view;
         float scale;
 #if UNITY_ANDROID && !UNITY_EDITOR
-        TestAds ads;
+        AndroidAds ads;
         bool returningFromAd;
 #endif
 
@@ -55,7 +55,7 @@ namespace Sky
             }
             game.Audio=cue=>speaker.PlayOneShot(clips[(int)cue]);
 #if UNITY_ANDROID && !UNITY_EDITOR
-            ads=new TestAds(()=>dirty=true);
+            ads=new AndroidAds(()=>dirty=true);
             game.Ads=ads;
 #endif
         }

@@ -6,8 +6,8 @@ using UnityEngine;
 
 namespace Sky
 {
-    // Google demo units only. No ID supplied by the player or a remote service.
-    internal sealed class TestAds : IGameAds, IDisposable
+    // Demo by default. Export-Android.ps1 substitutes both IDs in a private build copy only.
+    internal sealed class AndroidAds : IGameAds, IDisposable
     {
         const string RewardId="ca-app-pub-3940256099942544/5224354917";
         const string BreakId="ca-app-pub-3940256099942544/1033173712";
@@ -22,7 +22,7 @@ namespace Sky
         public bool RewardReady { get { return reward!=null && reward.CanShowAd(); } }
         public bool PrivacyRequired { get; private set; }
 
-        public TestAds(Action refresh)
+        public AndroidAds(Action refresh)
         {
             changed=refresh;
             // UMP runs before MobileAds.Initialize. Its callbacks also use
@@ -38,7 +38,7 @@ namespace Sky
             ConsentInformation.Update(new ConsentRequestParameters(),error=>
             {
                 if(disposed) return;
-                if(error!=null) { Debug.LogWarning("TestAds: consent update failed: "+error.Message); CheckConsent(); return; }
+                if(error!=null) { Debug.LogWarning("AndroidAds: consent update failed: "+error.Message); CheckConsent(); return; }
                 formPending=true;
             });
         }
@@ -48,7 +48,7 @@ namespace Sky
             if(disposed) return;
             PrivacyRequired=ConsentInformation.PrivacyOptionsRequirementStatus==PrivacyOptionsRequirementStatus.Required;
             allowed=ConsentInformation.CanRequestAds();
-            Debug.Log("TestAds: can request ads = "+allowed);
+            Debug.Log("AndroidAds: can request ads = "+allowed);
             changed();
             nextCheck=Time.realtimeSinceStartup+60;
             if(!allowed) return;
@@ -95,8 +95,8 @@ namespace Sky
                 {
                     if(disposed || version!=generation) { ad?.Destroy(); return; }
                     loadingReward=false;
-                    if(error!=null || ad==null) { Debug.LogWarning("TestAds: reward load failed: "+error?.GetMessage()); ad?.Destroy(); return; }
-                    Debug.Log("TestAds: reward ready");
+                    if(error!=null || ad==null) { Debug.LogWarning("AndroidAds: reward load failed: "+error?.GetMessage()); ad?.Destroy(); return; }
+                    Debug.Log("AndroidAds: reward ready");
                     reward=ad;
                     rewardExpiry=Time.realtimeSinceStartup+3300;
                     changed();
@@ -109,8 +109,8 @@ namespace Sky
                 {
                     if(disposed || version!=generation) { ad?.Destroy(); return; }
                     loadingBreak=false;
-                    if(error!=null || ad==null) { Debug.LogWarning("TestAds: interstitial load failed: "+error?.GetMessage()); ad?.Destroy(); return; }
-                    Debug.Log("TestAds: interstitial ready");
+                    if(error!=null || ad==null) { Debug.LogWarning("AndroidAds: interstitial load failed: "+error?.GetMessage()); ad?.Destroy(); return; }
+                    Debug.Log("AndroidAds: interstitial ready");
                     interstitial=ad;
                     breakExpiry=Time.realtimeSinceStartup+3300;
                 });
@@ -167,7 +167,7 @@ namespace Sky
         void Close(bool revive,bool success)
         {
             if(disposed || finish==null) return;
-            Debug.Log("TestAds: "+(revive?"reward":"interstitial")+" completed = "+success);
+            Debug.Log("AndroidAds: "+(revive?"reward":"interstitial")+" completed = "+success);
             var callback=finish;
             finish=null;
             if(revive) { reward.Destroy(); reward=null; }

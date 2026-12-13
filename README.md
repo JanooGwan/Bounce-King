@@ -41,9 +41,9 @@
 
 손을 떼면 위치가 저장된다. PC에서는 마우스로 끌면 된다. 기존에 선택한 높이는 처음 옮기기 전까지 유지된다. Windows 연습판은 종료할 때 설정도 초기화된다.
 
-## Android 테스트 광고
+## Android 광고
 
-Android 캠페인은 [Google 공식 데모 광고](https://developers.google.com/admob/android/test-ads)만 사용한다. Windows와 Unity 에디터에서는 광고가 뜨지 않는다. 실제 광고 수익은 발생하지 않는다.
+기본 Android 빌드는 [Google 공식 데모 광고](https://developers.google.com/admob/android/test-ads)를 사용한다. Windows와 Unity 에디터에서는 광고가 뜨지 않는다.
 
 <img src="docs/revive.png" width="240" alt="실패 화면의 선택형 광고 부활과 무료 다시 도전">
 
@@ -52,7 +52,31 @@ Android 캠페인은 [Google 공식 데모 광고](https://developers.google.com
 - **전면 광고**는 코스를 다섯 번 완주할 때마다 결과 화면에서 다음 코스로 넘어가는 순간에만 시도한다. 같은 코스의 재완주도 센다. 직전 광고 종료 후 180초가 지나지 않았거나 광고가 준비되지 않았으면 바로 넘어간다.
 - 앱을 시작하면 Google UMP로 동의 상태를 확인한다. 광고 요청이 가능한 경우에만 미리 불러온다. 개인정보 옵션이 필요한 경우 설정에 **개인정보 설정**이 표시된다.
 
-테스트판은 Google Mobile Ads Unity 10.6.0과 Android SDK 24.5.0, UMP 3.2.0을 사용한다. Android는 최소 API 24, 대상 API 35로 설정한다. 앱 ID는 Google Mobile Ads 설정에, 두 광고 단위 ID는 [TestAds.cs](Assets/Sky/TestAds.cs)에 있다. 이 설정은 스토어 출시용이 아니다.
+Google Mobile Ads Unity 10.6.0과 Android SDK 24.5.0, UMP 3.2.0을 사용한다. 샘플 앱 ID는 Google Mobile Ads 설정에, 광고 단위 ID는 [AndroidAds.cs](Assets/Sky/AndroidAds.cs)에 있다.
+
+### Android Gradle 프로젝트 내보내기
+
+Windows에서 Android 모듈이 설치된 Unity 2022.3.16f1로 다음 중 하나를 실행한다.
+
+```powershell
+# Google 샘플 광고
+.\Tools\Export-Android.ps1
+
+# 수익화용 AdMob 설정
+.\Tools\Export-Android.ps1 -LiveAds
+```
+
+수익화용으로 내보낼 때만 저장소 최상위의 `AdMob.local.json`을 읽는다. 이 파일은 Git에서 제외한다. 새 환경에서는 아래 예시를 실제 Android 앱 ID와 두 광고 단위 ID로 채운다.
+
+```json
+{
+  "app": "ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX",
+  "reward": "ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY",
+  "interstitial": "ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ"
+}
+```
+
+스크립트는 매번 새 임시 폴더에 캠페인을 복사하고, 내보낸 매니페스트와 IL2CPP 메타데이터에서 ID 세 개를 확인한 후 Gradle 경로를 출력한다. `-OutputRoot`로 보관 폴더를 지정할 수 있다. 수익화용은 출시 전 패키지명, 버전 코드, 서명, AdMob 앱 승인 및 동의 메시지 설정을 별도로 확인한다. 기기 테스트에는 샘플 빌드 또는 [등록된 테스트 기기](https://developers.google.com/admob/unity/test-ads?hl=ko)를 사용한다.
 
 이번 테스트 APK는 기존 미리보기와 같은 패키지명 `com.janoogames.notebookpreview`에 버전 코드 3을 사용한다. Unity 2022.3.16f1에서 SkyCampaign 씬을 Gradle 프로젝트로 내보낸 뒤 JDK 17, Gradle 8.10.2, Android Gradle Plugin 8.7.3, Android SDK 35, Unity NDK 23.1.7779620으로 패키징했다. 저장소의 원본 Android 패키지명은 유지했다.
 
