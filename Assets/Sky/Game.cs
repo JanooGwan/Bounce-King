@@ -9,6 +9,9 @@ namespace Sky
 
     public sealed class Game
     {
+        // Presentation cap. The simulation keeps its own fixed step in Run.Dt.
+        public const int MaxFps=120;
+
         public Page Page;
         public Run Run;
         public readonly int[] Best = new int[Course.Count];

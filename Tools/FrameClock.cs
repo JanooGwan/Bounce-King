@@ -55,7 +55,7 @@ sealed class FrameClock : IDisposable
         {
             if(!timer.IsInvalid) signal.SafeWaitHandle=timer;
             var clock=Stopwatch.StartNew();
-            const double step=1000.0/60;
+            const double step=1000.0/Sky.Game.MaxFps;
             double next=step;
             while(!stopping)
             {

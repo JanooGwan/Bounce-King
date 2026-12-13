@@ -13,7 +13,7 @@ namespace Sky
         readonly AudioClip[] clips=new AudioClip[7];
         Camera eye;
         UnityTemple temple;
-        int previousRate, previousInterval, screenWidth, screenHeight;
+        int previousRate, previousVSync, previousInterval, screenWidth, screenHeight;
         Rect previousSafe;
         bool idle;
         bool dirty=true;
@@ -25,9 +25,13 @@ namespace Sky
         void Awake()
         {
             previousRate=Application.targetFrameRate;
+            previousVSync=QualitySettings.vSyncCount;
             previousInterval=OnDemandRendering.renderFrameInterval;
             OnDemandRendering.renderFrameInterval=1;
-            Application.targetFrameRate=Application.isMobilePlatform && SystemInfo.systemMemorySize<3000 ? 30 : 60;
+            // Desktop vSync overrides the frame cap, including on 144/240 Hz screens.
+            if(!Application.isMobilePlatform) QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=Application.isMobilePlatform && SystemInfo.systemMemorySize<3000
+                ? 30 : Game.MaxFps;
             eye=GetComponent<Camera>();
             eye.orthographic=true;
             eye.allowHDR=false;
@@ -59,6 +63,7 @@ namespace Sky
         void OnDestroy()
         {
             Application.targetFrameRate=previousRate;
+            if(!Application.isMobilePlatform) QualitySettings.vSyncCount=previousVSync;
             OnDemandRendering.renderFrameInterval=previousInterval;
             if(temple!=null) temple.Dispose();
             foreach(AudioClip clip in clips) if(clip) Destroy(clip);

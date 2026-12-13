@@ -71,8 +71,8 @@ static class Profile
         using(var painter=new Painter(game))
         {
             window.CreateControl();
-            var intervals=new List<double>();
-            var draws=new List<double>();
+            var intervals=new List<double>(3*Game.MaxFps);
+            var draws=new List<double>(3*Game.MaxFps);
             painter.Draw(surface,1);
             var watch=Stopwatch.StartNew();
             double previous=0;
@@ -82,12 +82,12 @@ static class Profile
                 intervals.Add(now-previous);
                 previous=now;
                 Run r=game.Run;
-                game.Tick(1f/60,Pilot.Axis(r),Pilot.Tap(r));
+                game.Tick(1f/Game.MaxFps,Pilot.Axis(r),Pilot.Tap(r));
                 painter.Draw(surface,1);
                 draws.Add(watch.Elapsed.TotalMilliseconds-now);
-                if(draws.Count==180) Application.ExitThread();
+                if(draws.Count==3*Game.MaxFps) Application.ExitThread();
             })) Application.Run();
-            Stats("Frame interval",intervals);
+            Stats("Frame interval (target "+Game.MaxFps+" FPS)",intervals);
             Stats("Update and draw",draws);
         }
     }

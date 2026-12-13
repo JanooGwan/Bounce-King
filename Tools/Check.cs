@@ -150,8 +150,12 @@ static class Check
         Console.WriteLine("Ferries {0}, collapsed {1}, spikes {2}",ferries,broken,thorns);
 
         // Sample input only once per rendered frame, including the jump edge.
-        foreach(int fps in new[]{30,60})
+        foreach(int fps in new[]{30,60,90,120})
         {
+            var timing=new Game();
+            timing.Start(0);
+            for(int i=0;i<fps;i++) timing.Tick(1f/fps,0,false);
+            Require(Math.Abs(timing.Run.Time-1)<Run.Dt+0.0001f, "clock drift at "+fps+" FPS");
             var session = new Game();
             for(int level=0;level<Course.Count;level++)
             {
