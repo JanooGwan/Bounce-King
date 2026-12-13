@@ -18,6 +18,7 @@ namespace Sky
         public Action<Cue> Audio;
         public Action<string> Store;
         public float Clock;
+        public float Fraction { get { return Page==Page.Play ? accumulator/Run.Dt : 1; } }
         float accumulator;
         bool jump;
 

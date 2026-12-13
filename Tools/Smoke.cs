@@ -37,7 +37,7 @@ class Smoke
             snap("home");
             press(260,820,Button.Map);
             snap("map");
-            press(115,310,Button.Stage);
+            press(162,291,Button.Stage);
             g.Tick(0.07f,0,false);
             snap("play");
             for(int i=0;i<150;i++) g.Tick(0.02f,0,false);
@@ -45,7 +45,7 @@ class Smoke
             var tutorial=new View(g,System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt"),
                 delegate(Sky.Region src,float x,float y,float w,float h,float opacity)
                 {
-                    if(y>750 && y<790 && w>250 && h==25) hint=true;
+                    if(y>750 && y<790 && w>200 && h==20) hint=true;
                 });
             tutorial.Draw();
             if(!hint) throw new Exception("First-stage instructions vanished before 3 seconds");
@@ -63,8 +63,7 @@ class Smoke
                 for(int k=0;k<7200 && g.Page==Page.Play;k++)
                 {
                     Run r=g.Run;
-                    Pad p=r.Pads[r.Last+1];
-                    g.Tick(Run.Dt,Math.Sign(p.X-r.X),p.High && r.Charged && r.Speed<80);
+                    g.Tick(Run.Dt,Pilot.Axis(r),Pilot.Tap(r));
                     if(i==32 && k==460) snap("night");
                 }
                 if(g.Page!=Page.Won || g.Run.Stars!=3) throw new Exception("finish "+i);

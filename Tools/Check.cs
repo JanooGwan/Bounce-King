@@ -9,18 +9,36 @@ static class Check
         if (!ok) { Console.Error.WriteLine(why); Environment.Exit(1); }
     }
 
-    // Feedback controller, limited to the same three inputs as a player.
-    public static void Guide(Run r)
+    static void CheckSurfaces()
     {
-        Pad target = r.Pads[r.Last + 1];
-        float error = target.X - r.X;
-        bool high = target.Y - r.Pads[r.Last].Y > 160;
-        r.Step(Math.Abs(error) > 2 ? Math.Sign(error) : 0,
-            high && r.Charged && r.Speed < 80);
+        var r=new Run(0);
+        Pad p=r.Pads[1];
+        r.X=p.X;
+        r.Y=p.Y-Run.Slab-Run.Radius*2-1;
+        r.Step(0,false);
+        Require(r.Speed>0,"one-way blocks ascent");
+        p.Kind=Kind.Solid;
+        r.Y=p.Y-Run.Slab-Run.Radius*2-1;
+        r.Charged=false;
+        r.Step(0,false);
+        Require(r.Speed<0 && !r.Charged && r.Y==p.Y-Run.Slab-Run.Radius*2,"ceiling impact");
+        r.X=p.X-p.Width/2-Run.Radius-1;
+        r.Y=p.Y-18;
+        r.Speed=50;
+        r.Step(1,false);
+        Require(r.X<=p.X-p.Width/2-Run.Radius && !r.Charged,"solid side");
+        r.X=p.X;
+        r.Speed=-600;
+        r.Y=p.Y+1;
+        r.Step(0,false);
+        Require(r.Charged && r.Last==1 && r.Speed>0,"solid top bounce");
+        Console.WriteLine("One-way, ceiling, side and top collisions OK");
     }
 
     static void Main()
     {
+        CheckSurfaces();
+        int solids=0, returns=0;
         var shapes = new HashSet<string>();
         int landings = 0, ferries = 0, broken = 0, thorns = 0;
         for (int level = 0; level < 60; ++level)
@@ -42,7 +60,15 @@ static class Check
                 }
             }
             Require(shapes.Add(shape), "duplicate " + level);
-            for (int i=0; i<120*60 && r.End == Result.None; ++i) Guide(r);
+            int before=solids;
+            for(int i=1;i<r.Pads.Length;i++)
+                if(r.Pads[i].Solid)
+                {
+                    solids++;
+                    if(r.Pads[i-1].Origin==r.Pads[i].Origin) returns++;
+                }
+            Require(solids>before,"missing solid "+level);
+            for (int i=0; i<120*60 && r.End == Result.None; ++i) r.Step(Pilot.Axis(r),Pilot.Tap(r));
             Require(r.End == Result.Clear && r.Stars == 3,
                 "level " + (level+1) + " pad " + r.Last + " " + r.End + " stars " + r.Stars);
             landings += r.Last;
@@ -53,6 +79,8 @@ static class Check
             }
         }
         Console.WriteLine("60 unique courses, 180 stars, " + landings + " climbs");
+        Require(returns>=20,"missing vertical returns");
+        Console.WriteLine("Solids {0}, vertical returns {1}",solids,returns);
         Require(ferries>0 && broken>0 && thorns>0,"missing obstacle");
         Console.WriteLine("Ferries {0}, collapsed {1}, spikes {2}",ferries,broken,thorns);
 
@@ -66,9 +94,7 @@ static class Check
                 for(int frame=0;frame<60*fps && session.Page==Page.Play;frame++)
                 {
                     Run r=session.Run;
-                    Pad p=r.Pads[r.Last+1];
-                    int axis=Math.Sign(p.X-r.X);
-                    session.Tick(1f/fps,axis,p.High && r.Charged && r.Speed<80);
+                    session.Tick(1f/fps,Pilot.Axis(r),Pilot.Tap(r));
                 }
                 Require(session.Page==Page.Won && session.Run.Stars==3,
                     fps+" FPS, level "+(level+1));
@@ -114,8 +140,7 @@ static class Check
         while (copy.Page==Page.Play && copy.Run.Time<60)
         {
             Run r=copy.Run;
-            Pad p=r.Pads[r.Last+1];
-            copy.Tick(Run.Dt,Math.Sign(p.X-r.X),p.High && r.Charged && r.Speed<80);
+            copy.Tick(Run.Dt,Pilot.Axis(r),Pilot.Tap(r));
         }
         Require(copy.Page==Page.Won,"ending");
         copy.Accept();

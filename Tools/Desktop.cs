@@ -11,20 +11,24 @@ using Sky;
 using Button=Sky.Button;
 using View=Sky.View;
 
-class Painter
+sealed class Painter : IDisposable
 {
     public readonly View View;
-    readonly Bitmap art, skies;
+    readonly Bitmap art;
+    readonly Dictionary<long,Bitmap> images=new Dictionary<long,Bitmap>();
+    readonly Dictionary<int,SolidBrush> brushes=new Dictionary<int,SolidBrush>();
     Graphics output;
     float zoom;
-    readonly ImageAttributes alpha=new ImageAttributes();
-    readonly ColorMatrix matrix=new ColorMatrix();
 
     public Painter(Game game)
     {
         Assembly assembly=typeof(Painter).Assembly;
-        art=new Bitmap(assembly.GetManifestResourceStream("Art"));
-        skies=new Bitmap(assembly.GetManifestResourceStream("Skies"));
+        using(var stream=assembly.GetManifestResourceStream("Art"))
+        using(var source=new Bitmap(stream))
+        {
+            art=new Bitmap(source.Width,source.Height,PixelFormat.Format32bppPArgb);
+            using(var canvas=Graphics.FromImage(art)) canvas.DrawImageUnscaled(source,0,0);
+        }
         using(var reader=new StreamReader(assembly.GetManifestResourceStream("Index")))
             View=new View(game,reader.ReadToEnd(),Blit);
     }
@@ -33,13 +37,36 @@ class Painter
     {
         var dest=new Rectangle((int)Math.Round(x*zoom),(int)Math.Round(y*zoom),
             Math.Max(1,(int)Math.Round(w*zoom)),Math.Max(1,(int)Math.Round(h*zoom)));
-        if(opacity<1)
+        byte alpha=(byte)Math.Round(opacity*255);
+        if(src.Flat)
         {
-            matrix.Matrix33=opacity;
-            alpha.SetColorMatrix(matrix);
+            int id=(src.X<<20)|(src.Y<<8)|alpha;
+            SolidBrush brush;
+            if(!brushes.TryGetValue(id,out brush))
+            {
+                brush=new SolidBrush(Color.FromArgb(alpha,art.GetPixel(src.X+5,src.Y+5)));
+                brushes.Add(id,brush);
+            }
+            output.FillRectangle(brush,dest);
+            return;
         }
-        output.DrawImage(src.Sky?skies:art,dest,src.X,src.Y,src.W,src.H,
-            GraphicsUnit.Pixel,opacity<1?alpha:null);
+        // Atlas origin, output size and opacity determine a reusable premultiplied tile.
+        long key=((long)src.X<<50)|((long)src.Y<<38)|((long)dest.Width<<23)|((long)dest.Height<<8)|alpha;
+        Bitmap image;
+        if(!images.TryGetValue(key,out image))
+        {
+            image=new Bitmap(dest.Width,dest.Height,PixelFormat.Format32bppPArgb);
+            using(var g=Graphics.FromImage(image))
+            using(var attr=new ImageAttributes())
+            {
+                if(alpha<255) attr.SetColorMatrix(new ColorMatrix { Matrix33=opacity });
+                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                g.DrawImage(art,new Rectangle(0,0,dest.Width,dest.Height),src.X,src.Y,src.W,src.H,GraphicsUnit.Pixel,attr);
+            }
+            images.Add(key,image);
+        }
+        output.DrawImageUnscaled(image,dest.X,dest.Y);
     }
 
     public void Draw(Graphics graphics,float scale)
@@ -48,13 +75,20 @@ class Painter
         zoom=scale;
         View.Draw();
     }
+
+    public void Dispose()
+    {
+        foreach(Bitmap image in images.Values) image.Dispose();
+        foreach(SolidBrush brush in brushes.Values) brush.Dispose();
+        art.Dispose();
+    }
 }
 
 sealed class Desktop : Form
 {
     readonly Game game=new Game();
     readonly Painter painter;
-    readonly Timer timer=new Timer();
+    FrameClock clock;
     readonly Stopwatch watch=Stopwatch.StartNew();
     readonly HashSet<Keys> held=new HashSet<Keys>();
     readonly Dictionary<Cue,SoundPlayer> clips=new Dictionary<Cue,SoundPlayer>();
@@ -83,9 +117,13 @@ sealed class Desktop : Form
         };
         foreach(Cue cue in Enum.GetValues(typeof(Cue))) clips.Add(cue,Clip(cue));
         game.Audio=delegate(Cue cue) { clips[cue].Play(); };
-        timer.Interval=15;
-        timer.Tick+=Frame;
-        timer.Start();
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        previous=watch.Elapsed.TotalSeconds;
+        clock=new FrameClock(this,Frame);
     }
 
     static SoundPlayer Clip(Cue cue)
@@ -112,17 +150,24 @@ sealed class Desktop : Form
         return player;
     }
 
-    void Frame(object sender,EventArgs e)
+    void Frame()
     {
         double now=watch.Elapsed.TotalSeconds;
         bool left=held.Contains(Keys.Left) || held.Contains(Keys.A) || pointer==Button.Left;
         bool right=held.Contains(Keys.Right) || held.Contains(Keys.D) || pointer==Button.Right;
         game.Tick((float)(now-previous),(right?1:0)-(left?1:0),false);
         previous=now;
-        Invalidate();
+        if(WindowState!=FormWindowState.Minimized &&
+            (game.Page==Page.Home || game.Page==Page.Play || game.Page!=lastPaintedPage))
+            Invalidate();
     }
 
-    protected override void OnPaint(PaintEventArgs e) { painter.Draw(e.Graphics,zoom); }
+    Page lastPaintedPage;
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        painter.Draw(e.Graphics,zoom);
+        lastPaintedPage=game.Page;
+    }
     protected override void OnMouseDown(MouseEventArgs e)
     {
         pointer=painter.View.Hit(e.X/zoom,e.Y/zoom);
@@ -155,7 +200,8 @@ sealed class Desktop : Form
     {
         if(disposing)
         {
-            timer.Dispose();
+            if(clock!=null) clock.Dispose();
+            painter.Dispose();
             foreach(var clip in clips.Values) clip.Dispose();
         }
         base.Dispose(disposing);

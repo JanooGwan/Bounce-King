@@ -8,8 +8,10 @@ namespace Sky
     public sealed class Run
     {
         public const float Dt = 1f/120;
+        public const float Radius = 18, Slab = 16;
         public readonly Pad[] Pads;
-        public float X = 270, Y, Speed = 842, Camera, Time, LastBounce, LastStar = -1, LastJump = -1;
+        public float X = 270, Y, Speed = 842, Camera, Time, LastStar = -1;
+        public float PreviousX = 270, PreviousY, PreviousCamera;
         public int Stars, Last;
         public bool Charged = true;
         public Result End;
@@ -19,6 +21,31 @@ namespace Sky
 
         void Play(Cue cue) { if (Sound != null) Sound(cue); }
 
+        void Move(int axis)
+        {
+            float x=Math.Max(Radius,Math.Min(540-Radius,X+axis*315*Dt));
+            Speed-=2220*Dt;
+            float y=Y+Speed*Dt;
+            foreach(Pad p in Pads)
+            {
+                if(!p.Solid) continue;
+                float limit=p.Width/2+Radius;
+                float ceiling=p.Y-Slab-2*Radius;
+                // Resolve the sides before vertical crossings. Sliding up an edge
+                // still allows steering over the top once the foot clears it.
+                if(Y>ceiling && Y<p.Y && Math.Abs(x-p.X)<limit)
+                    x=p.X+(X<p.X?-limit:limit);
+                if(Y<=ceiling && y>ceiling && Math.Abs(x-p.X)<limit)
+                {
+                    y=ceiling;
+                    Speed=-Math.Max(100,Speed*0.4f);
+                    Play(Cue.Crack);
+                }
+            }
+            X=x;
+            Y=y;
+        }
+
         // Y tracks the bottom of the ball. Only descending top crossings can recharge it.
         public void Step(int axis, bool tap)
         {
@@ -27,17 +54,16 @@ namespace Sky
             if (tap && Charged)
             {
                 Speed = 770;
-                LastJump = Time;
                 Charged = false;
                 Play(Cue.Jump);
             }
 
-            X = Math.Max(21, Math.Min(519, X + axis*315*Dt));
-            float previous = Y;
-            Speed -= 2220*Dt;
-            Y += Speed*Dt;
+            PreviousX=X;
+            PreviousY=Y;
+            PreviousCamera=Camera;
+            Move(axis);
             Camera = Math.Max(Camera, Y-238);
-            if (Y+42 < Camera-226) { End=Result.Fall; Play(Cue.Fail); return; }
+            if (Y+2*Radius < Camera-226) { End=Result.Fall; Play(Cue.Fail); return; }
 
             for (int i=0; i<Pads.Length; i++)
             {
@@ -60,11 +86,11 @@ namespace Sky
                     LastStar = Time;
                     Play(Cue.Star);
                 }
-                if (Speed >= 0 || previous < p.Y || dy > 0 || Math.Abs(dx)>p.Width/2+6) continue;
+                float edge=p.Width/2+(p.Solid?Radius:6);
+                if (Speed >= 0 || PreviousY < p.Y || dy > 0 || Math.Abs(dx)>=edge) continue;
 
                 Last = i;
                 Y = p.Y;
-                LastBounce = Time;
                 Speed = 842;
                 Charged = true;
                 if (p.Kind == Kind.Goal) { End = Result.Clear; Play(Cue.Win); }

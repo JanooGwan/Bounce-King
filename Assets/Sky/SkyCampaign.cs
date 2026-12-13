@@ -10,7 +10,7 @@ namespace Sky
         const string SaveKey="BounceKing.Sky.v1";
         readonly Game game=new Game();
         readonly AudioClip[] clips=new AudioClip[7];
-        Texture2D atlas, skies;
+        Texture2D atlas;
         AudioSource speaker;
         View view;
         Rect bounds;
@@ -20,7 +20,6 @@ namespace Sky
         {
             Application.targetFrameRate=60;
             atlas=Resources.Load<Texture2D>("Sky/Art");
-            skies=Resources.Load<Texture2D>("Sky/Skies");
             string index=Resources.Load<TextAsset>("Sky/ArtIndex").text;
             view=new View(game,index,DrawRegion);
             game.Load(PlayerPrefs.GetString(SaveKey,""));
@@ -118,11 +117,11 @@ namespace Sky
 
         void DrawRegion(Region src,float x,float y,float w,float h,float alpha)
         {
-            Texture2D tex=src.Sky?skies:atlas;
-            float px=1f/tex.width, py=1f/tex.height;
+            float px=1f/atlas.width, py=1f/atlas.height;
             var uv=new Rect(src.X*px,1-(src.Y+src.H)*py,src.W*px,src.H*py);
+            if(src.Flat) uv=new Rect((src.X+4)*px,1-(src.Y+8)*py,4*px,4*py);
             GUI.color=new Color(1,1,1,alpha);
-            GUI.DrawTextureWithTexCoords(new Rect(x*scale,y*scale,w*scale,h*scale),tex,uv,true);
+            GUI.DrawTextureWithTexCoords(new Rect(x*scale,y*scale,w*scale,h*scale),atlas,uv,true);
         }
     }
 }
