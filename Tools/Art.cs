@@ -480,6 +480,8 @@ class Art
 
     static void Settings()
     {
+        Label("dragHint","버튼을 위아래로 끌어 보세요",22,Blue);
+        Label("버튼 크기","버튼 크기",28,Ink);
         Begin("gear",56,56);
         var teeth=new PointF[32];
         for(int i=0;i<teeth.Length;i++)
@@ -512,13 +514,13 @@ class Art
             L(Ink,3.5f,4,16,28,16);
             if(key=="plus") L(Ink,3.5f,16,4,16,28);
         }
-        Begin("lower",32,32);
-        L(Ink,3,5,17,16,28,27,17);
-        L(Ink,3,16,4,16,28);
+        Begin("drag",32,58);
+        L(Blue,3,5,16,16,5,27,16);
+        L(Blue,3,16,5,16,53);
+        L(Blue,3,5,42,16,53,27,42);
 
-        foreach(string s in new[]{"설정","소리","버튼 크기","버튼 위치","완료","켬","끔"})
+        foreach(string s in new[]{"설정","소리","완료","켬","끔"})
             Label(s,s,28,Ink);
-        Label("미리보기","미리보기",25,Blue);
     }
 
     static void Main()

@@ -195,14 +195,27 @@ sealed class Desktop : Form
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        if(e.Button!=MouseButtons.Left) return;
         pointer=painter.View.Hit(e.X/zoom,e.Y/zoom);
-        game.Press(pointer);
+        painter.View.BeginDrag(0,pointer,e.Y/zoom);
+        if(painter.View.Dragging) pointer=Button.None;
+        else game.Press(pointer);
         RefreshClock();
+    }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if(!painter.View.Dragging) return;
+        painter.View.Drag(0,e.Y/zoom);
+        Invalidate();
     }
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if(e.Button!=MouseButtons.Left) return;
         pointer=Button.None;
-        if(game.Preview!=Button.None) { game.Preview=Button.None; Invalidate(); }
+        if(!painter.View.Dragging) return;
+        painter.View.Drag(0,e.Y/zoom);
+        painter.View.EndDrag(0);
+        Invalidate();
     }
     protected override bool IsInputKey(Keys key)
     {
@@ -222,7 +235,7 @@ sealed class Desktop : Form
     protected override void OnDeactivate(EventArgs e)
     {
         held.Clear();
-        if(game.Preview!=Button.None) { game.Preview=Button.None; Invalidate(); }
+        if(painter.View.Dragging) { painter.View.CancelDrag(); Invalidate(); }
         pointer=Button.None;
         if(game.Page==Page.Play) { game.Back(); RefreshClock(); }
         base.OnDeactivate(e);

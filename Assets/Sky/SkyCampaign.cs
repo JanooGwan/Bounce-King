@@ -121,11 +121,24 @@ namespace Sky
             return true;
         }
 
-        void Pointer(Vector2 position,bool down,ref bool left,ref bool right)
+        const int MouseId=-1;
+        void Pointer(int id,Vector2 position,bool down,bool up,ref bool left,ref bool right)
         {
-            Button b=view.Hit(position.x/scale,(screenHeight-position.y)/scale);
-            if(game.Page==Page.Settings && (b==Button.Left || b==Button.Right || b==Button.Jump))
-                game.Press(b);
+            float y=(screenHeight-position.y)/scale;
+            if(view.Dragging)
+            {
+                view.Drag(id,y);
+                if(up) view.EndDrag(id);
+                return;
+            }
+            if(up) return;
+            Button b=view.Hit(position.x/scale,y);
+            if(game.Page==Page.Settings)
+            {
+                if(!down) return;
+                view.BeginDrag(id,b,y);
+                if(!view.Dragging) game.Press(b);
+            }
             else if(b==Button.Left) left=true;
             else if(b==Button.Right) right=true;
             else if(down) game.Press(b);
@@ -137,9 +150,9 @@ namespace Sky
             Page last=game.Page;
             int world=game.World;
             bool muted=game.Muted;
-            int size=game.SizeStep, lift=game.LiftStep;
-            Button preview=game.Preview;
-            game.Preview=Button.None;
+            int size=game.SizeStep;
+            bool dragging=view.Dragging;
+            float previousY=dragging?view.ControlY:0;
             bool left=Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A);
             bool right=Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D);
             if(Input.GetKeyDown(KeyCode.Escape))
@@ -153,23 +166,25 @@ namespace Sky
                 game.Accept();
 
             // A held finger can steer, but only the start of a separate tap spends a jump.
-            if(Input.touchCount>0)
+            if(last!=game.Page) view.CancelDrag();
+            else if(Input.touchCount>0)
             {
                 for(int i=0;i<Input.touchCount;i++)
                 {
                     Touch t=Input.GetTouch(i);
-                    if(t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled) continue;
+                    if(t.phase==TouchPhase.Canceled) { view.CancelDrag(t.fingerId); continue; }
                     Page before=game.Page;
-                    Pointer(t.position,t.phase==TouchPhase.Began,ref left,ref right);
+                    Pointer(t.fingerId,t.position,t.phase==TouchPhase.Began,t.phase==TouchPhase.Ended,ref left,ref right);
                     if(before!=game.Page) break;
                 }
             }
-            else if(Input.GetMouseButton(0))
-                Pointer(Input.mousePosition,Input.GetMouseButtonDown(0),ref left,ref right);
+            else if(Input.GetMouseButton(0) || Input.GetMouseButtonUp(0))
+                Pointer(MouseId,Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0),ref left,ref right);
+            else if(view.Dragging) view.CancelDrag();
 
             game.Tick(Time.unscaledDeltaTime,(right?1:0)-(left?1:0),false);
             bool redraw=dirty || last!=game.Page || world!=game.World || muted!=game.Muted ||
-                size!=game.SizeStep || lift!=game.LiftStep || preview!=game.Preview ||
+                size!=game.SizeStep || dragging!=view.Dragging || (dragging && previousY!=view.ControlY) ||
                 game.Page==Page.Home || game.Page==Page.Play;
             // Keep polling input every Update. Only skip renders on unchanged static pages.
             bool resting=!redraw;
@@ -185,15 +200,14 @@ namespace Sky
             }
         }
 
-        void OnApplicationPause(bool paused)
+        void SuspendInput()
         {
-            if(paused && game.Page==Page.Play) { game.Back(); dirty=true; }
+            if(view!=null && view.Dragging) { view.CancelDrag(); dirty=true; }
+            if(game.Page==Page.Play) { game.Back(); dirty=true; }
         }
 
-        void OnApplicationFocus(bool focused)
-        {
-            if(!focused && game.Page==Page.Play) { game.Back(); dirty=true; }
-        }
+        void OnApplicationPause(bool paused) { if(paused) SuspendInput(); }
+        void OnApplicationFocus(bool focused) { if(!focused) SuspendInput(); }
 
     }
 }

@@ -44,6 +44,7 @@ namespace Sky
         {
             float scale=Math.Min(safeWidth/540,safeHeight/960);
             if(scale<=0) return 0;
+            CancelDrag();
             side=Math.Max(0,(safeWidth-540*scale)/(2*scale));
             origin=side+leftPixels/scale;
             pageWidth=540+2*side+(leftPixels+rightPixels)/scale;
@@ -161,6 +162,7 @@ namespace Sky
 
         public void Draw()
         {
+            if(game.Page!=Page.Settings) CancelDrag();
             targets.Clear();
             Run r=game.Run;
             bool field=game.Page!=Page.Home && game.Page!=Page.Map && game.Page!=Page.Settings;
@@ -348,16 +350,61 @@ namespace Sky
         }
 
         float ControlDiameter { get { return 96*(8+game.SizeStep)/10f; } }
-        float ControlY { get { return height-79-(game.LiftStep==0?-15:(game.LiftStep-1)*24); } }
+        // Local paper coordinates exclude the top inset. Include the extra
+        // eight units of touch padding inside the physical lower half too.
+        float Midline { get { return (height+bottom-top)/2; } }
+        float Lowest { get { return height-64; } }
+        float Travel { get { return Math.Max(0,Lowest-Midline-ControlDiameter/2-8); } }
+        float SavedY
+        {
+            get
+            {
+                if(game.Lift.HasValue) return Lowest-Travel*game.Lift.Value;
+                float offset=game.LiftStep==0?0:15+(game.LiftStep-1)*24;
+                return Lowest-Math.Min(Travel,offset);
+            }
+        }
+        int dragId;
+        Button grabbed;
+        float dragY,grabOffset;
+        public bool Dragging { get { return grabbed!=Button.None; } }
+        public float ControlY { get { return Dragging?dragY:SavedY; } }
+
+        public void BeginDrag(int id,Button button,float y)
+        {
+            if(game.Page!=Page.Settings || Dragging || (button!=Button.Left && button!=Button.Right &&
+                button!=Button.Jump && button!=Button.DragHandle)) return;
+            dragId=id;
+            grabbed=button;
+            dragY=SavedY;
+            grabOffset=y-top-dragY;
+        }
+
+        public void Drag(int id,float y)
+        {
+            if(!Dragging || id!=dragId) return;
+            dragY=Math.Max(Lowest-Travel,Math.Min(Lowest,y-top-grabOffset));
+        }
+
+        public void EndDrag(int id)
+        {
+            if(!Dragging || id!=dragId) return;
+            CancelDrag();
+            if(Travel>0 && Math.Abs(dragY-SavedY)>0.01f)
+                game.SetLift(Math.Min(1,Math.Max(0,(Lowest-dragY)/Travel)));
+        }
+
+        public void CancelDrag() { grabbed=Button.None; }
+        public void CancelDrag(int id) { if(id==dragId) CancelDrag(); }
 
         // Settings and play share the exact same artwork, anchors and hit boxes.
         void Controls(bool preview,float ballY)
         {
             float d=ControlDiameter, y=ControlY;
-            float opacity=!preview && ballY>y-d/2-15 ? 0.38f:0.98f;
-            bool left=preview?game.Preview==Button.Left:game.Left;
-            bool right=preview?game.Preview==Button.Right:game.Right;
-            bool charged=preview?game.Preview!=Button.Jump:game.Run.Charged;
+            float opacity=!preview && Math.Abs(ballY-Run.Radius-y)<d/2+Run.Radius+15 ? 0.38f:0.98f;
+            bool left=preview?grabbed==Button.Left:game.Left;
+            bool right=preview?grabbed==Button.Right:game.Right;
+            bool charged=preview?grabbed!=Button.Jump:game.Run.Charged;
             float arrow=d*43/96;
             Pic(left?"down":"control",89-side,y,d,d,opacity);
             Pic(right?"down":"control",222-side,y,d,d,opacity);
@@ -371,44 +418,48 @@ namespace Sky
             Area(Button.Left,89-side-clip/2,y,w-clip,h);
             Area(Button.Right,222-side+clip/2,y,w-clip,h);
             Area(Button.Jump,449+side,y,d+54,h);
+            if(preview)
+            {
+                Pic("drag",335,y,30,54,Dragging?1:0.72f);
+                Area(Button.DragHandle,335,y,76,h);
+            }
         }
 
-        void Adjuster(string caption,float y,int value,Button less,Button more,string a,string b)
+        void SizeAdjuster(float y)
         {
-            Label(caption,150,y,24);
+            int value=game.SizeStep;
+            Label("버튼 크기",150,y,24);
             float low=value==0?0.28f:1, high=value==4?0.28f:1;
             Pic("control",247,y,54,54,low);
-            Pic(a,247,y,25,25,low);
+            Pic("minus",247,y,25,25,low);
             Pic("control",421,y,54,54,high);
-            Pic(b,421,y,25,25,high);
+            Pic("plus",421,y,25,25,high);
             for(int i=0;i<5;i++)
             {
                 float d=i==value?22:12;
                 Pic(i==value?"down":"control",294+i*20,y,d,d,i==value?1:0.68f);
             }
-            if(value>0) Area(less,247,y,76,76);
-            if(value<4) Area(more,421,y,76,76);
+            if(value>0) Area(Button.Smaller,247,y,76,74);
+            if(value<4) Area(Button.Bigger,421,y,76,74);
         }
 
         void Settings()
         {
-            float cy=340+Extra*0.48f;
-            Pic("modal",270,cy,458,542);
-            Pic("highlight",270,cy-174,148,36);
-            Pic("gear",227,cy-177,33,33);
-            Label("설정",291,cy-177,32);
-            float audioY=cy-84;
+            float cy=Midline/2-30;
+            Pic("modal",270,cy,458,Math.Min(416,Midline-80));
+            Pic("highlight",270,cy-111,148,36);
+            Pic("gear",227,cy-114,33,33);
+            Label("설정",291,cy-114,32);
+            float audioY=cy-40;
             Pic(game.Muted?"silent":"sound",126,audioY,33,33);
             Label("소리",170,audioY,24);
             Label(game.Muted?"끔":"켬",334,audioY,22);
             Pic(game.Muted?"switchOff":"switchOn",402,audioY,84,46);
             Area(Button.Audio,270,audioY,358,76);
-            Adjuster("버튼 크기",cy,game.SizeStep,Button.Smaller,Button.Bigger,"minus","plus");
-            Adjuster("버튼 위치",cy+84,game.LiftStep,Button.Lower,Button.Raise,"lower","up");
-            Bar(Button.Accept,"완료",270,cy+183,316,78,true);
-            float note=ControlY-107;
-            Label("미리보기",270,note,21);
-            Pic("underline",270,note+17,92,12);
+            SizeAdjuster(cy+36);
+            Bar(Button.Accept,"완료",270,cy+116,316,72,true);
+            Label("dragHint",270,Midline-31,24);
+            for(int i=-2;i<=2;i++) Pic("dash",270+i*96,Midline,90,12,Dragging?1:0.54f);
             Controls(true,0);
         }
 

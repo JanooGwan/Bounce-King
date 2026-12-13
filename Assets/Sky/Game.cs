@@ -6,7 +6,7 @@ namespace Sky
 {
     public enum Page { Home, Map, Play, Pause, Lost, Won, Settings }
     public enum Button { None, Accept, Map, Home, Previous, Next, Retry, Pause, Audio, Left, Right, Jump,
-        Settings, Smaller, Bigger, Lower, Raise, Stage }
+        Settings, Smaller, Bigger, DragHandle, Stage }
 
     public sealed class Game
     {
@@ -21,7 +21,8 @@ namespace Sky
         public bool Muted, Left, Right;
         public int SizeStep { get; private set; }
         public int LiftStep { get; private set; }
-        public Button Preview;
+        // Null keeps the original five fixed offsets until the first drag.
+        public float? Lift { get; private set; }
         Page previousPage;
 
         public Game()
@@ -55,7 +56,6 @@ namespace Sky
         void Switch(Page page)
         {
             Page = page;
-            Preview=Button.None;
             Left = Right = jump = false;
         }
 
@@ -92,11 +92,7 @@ namespace Sky
         public void Press(Button id)
         {
             if (id == Button.None) return;
-            if (Page==Page.Settings && (id==Button.Left || id==Button.Right || id==Button.Jump))
-            {
-                Preview=id;
-                return;
-            }
+            if (Page==Page.Settings && (id==Button.Left || id==Button.Right || id==Button.Jump || id==Button.DragHandle)) return;
             if (id==Button.Audio)
             {
                 Muted=!Muted;
@@ -123,18 +119,22 @@ namespace Sky
                         Switch(Page.Settings);
                     }
                     break;
-                case Button.Smaller: Adjust(SizeStep-1,LiftStep); break;
-                case Button.Bigger: Adjust(SizeStep+1,LiftStep); break;
-                case Button.Lower: Adjust(SizeStep,LiftStep-1); break;
-                case Button.Raise: Adjust(SizeStep,LiftStep+1); break;
+                case Button.Smaller: Resize(SizeStep-1); break;
+                case Button.Bigger: Resize(SizeStep+1); break;
             }
         }
 
-        void Adjust(int size,int lift)
+        void Resize(int size)
         {
-            if(Page!=Page.Settings || size<0 || size>4 || lift<0 || lift>4) return;
+            if(Page!=Page.Settings || size<0 || size>4) return;
             SizeStep=size;
-            LiftStep=lift;
+            Persist();
+        }
+
+        public void SetLift(float fraction)
+        {
+            if(Page!=Page.Settings || !(fraction>=0 && fraction<=1) || fraction==Lift) return;
+            Lift=fraction;
             Persist();
         }
 
@@ -177,6 +177,7 @@ namespace Sky
         {
             var data = new StringBuilder(Muted ? "1" : "0");
             data.Append(",").Append(SizeStep).Append(",").Append(LiftStep);
+            if(Lift.HasValue) data.Append(",").Append(Lift.Value.ToString("R",CultureInfo.InvariantCulture));
             for (int i=0; i<Times.Length && Times[i]>0; i++)
                 data.Append("|").Append(Best[i]).Append(",").Append(Times[i].ToString("R", CultureInfo.InvariantCulture));
             return data.ToString();
@@ -192,6 +193,9 @@ namespace Sky
             int size,lift;
             SizeStep=prefs.Length>1 && int.TryParse(prefs[1],out size) && size>=0 && size<=4 ? size : 2;
             LiftStep=prefs.Length>2 && int.TryParse(prefs[2],out lift) && lift>=0 && lift<=4 ? lift : 1;
+            float fraction;
+            Lift=prefs.Length>3 && float.TryParse(prefs[3],NumberStyles.Float,CultureInfo.InvariantCulture,out fraction)
+                && fraction>=0 && fraction<=1 ? fraction : (float?)null;
             for(int i=1; i<entries.Length && i<=Course.Count; i++)
             {
                 string[] pair=entries[i].Split(',');

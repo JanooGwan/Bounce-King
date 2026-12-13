@@ -72,6 +72,7 @@ static class PhoneCheck
             int left=mode==3?unit/20:0, right=mode==3?unit/45:0;
             float usable=height-top-bottom, middle=(width+left-right)/2f;
             scale=view.Fit(width-left-right,usable,top,bottom,left,right);
+            game.Load("0,2,1");
             game.Press(Button.Home);
             draw();
             hit(width-right-62*scale,top+57*scale,Button.Settings);
@@ -95,27 +96,37 @@ static class PhoneCheck
             hit(middle+155*scale,top+usable/2-178*scale,Button.Settings);
             game.Press(Button.Settings);
             draw();
-            float cy=top+340*scale+(usable-960*scale)*0.48f;
-            hit(middle+132*scale,cy-84*scale,Button.Audio);
-            hit(middle-23*scale,cy,Button.Smaller);
-            hit(middle+151*scale,cy,Button.Bigger);
-            hit(middle-23*scale,cy+84*scale,Button.Lower);
-            hit(middle+151*scale,cy+84*scale,Button.Raise);
-            hit(middle,cy+183*scale,Button.Accept);
+            float cy=top+(height/2f-top)/2-30*scale;
+            hit(middle+132*scale,cy-40*scale,Button.Audio);
+            hit(middle-23*scale,cy+36*scale,Button.Smaller);
+            hit(middle+151*scale,cy+36*scale,Button.Bigger);
+            hit(middle,cy+116*scale,Button.Accept);
             game.Press(Button.Smaller);
             game.Press(Button.Smaller);
-            game.Press(Button.Lower);
             for(int size=0;size<5;size++)
             {
                 for(int lift=0;lift<5;lift++)
                 {
-                    if(game.SizeStep!=size || game.LiftStep!=lift) throw new Exception("Settings step");
-                    float y=height-bottom-(lift==0?64:79+(lift-1)*24)*scale;
+                    if(game.SizeStep!=size) throw new Exception("Settings step");
+                    float low=height-bottom-64*scale;
+                    float high=height/2f+(96*(8+size)/20f+8)*scale;
+                    float y=low+(high-low)*lift/4;
+                    float start=top/scale+view.ControlY;
+                    draw();
+                    Button grabbed=view.Hit((left+89*scale)/scale,start);
+                    if(grabbed!=Button.Left) throw new Exception("Missing drag target");
+                    view.BeginDrag(3,grabbed,start);
+                    view.Drag(3,lift==0?2*height/scale:lift==4?-100:y/scale);
+                    view.EndDrag(3);
+                    if(Math.Abs(top+view.ControlY*scale-y)>0.1f)
+                        throw new Exception("Drag position "+width+"x"+height);
                     float edge=(96*(8+size)/20f+5)*scale;
                     draw();
                     hit(left+89*scale,y,Button.Left);
                     hit(left+222*scale,y,Button.Right);
                     hit(width-right-91*scale,y,Button.Jump);
+                    hit(middle+65*scale,y,Button.DragHandle);
+                    if(lift==4) hit(left+89*scale,height/2f-1,Button.None);
                     hit(left+89*scale,y-edge,Button.Left);
                     hit(left+89*scale,y-edge-6*scale,Button.None);
                     hit(left+89*scale,height-bottom+1,Button.None);
@@ -125,16 +136,15 @@ static class PhoneCheck
                     hit(left+89*scale,y-edge,Button.Left);
                     hit(left+89*scale,y-edge-6*scale,Button.Jump);
                     hit(left+222*scale,y,Button.Right);
+                    hit(middle+65*scale,y,Button.Jump);
+                    if(lift==4) hit(left+89*scale,height/2f-1,Button.Jump);
                     game.Back();
                     game.Press(Button.Settings);
-                    if(lift<4) game.Press(Button.Raise);
                 }
-                for(int k=0;k<4;k++) game.Press(Button.Lower);
                 if(size<4) game.Press(Button.Bigger);
             }
             game.Press(Button.Smaller);
             game.Press(Button.Smaller);
-            game.Press(Button.Raise);
             game.Back();
             draw();
             hit(middle,top+usable/2+100*scale,Button.Accept);
@@ -147,6 +157,7 @@ static class PhoneCheck
             cases++;
         }
         // Switch cover -> inner -> cover mid-jump without restarting the course.
+        game.Load("0,2,1");
         game.Start(5);
         Run run=game.Run;
         for(int frame=0;game.Page==Page.Play && frame<7200;frame++)

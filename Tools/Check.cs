@@ -50,14 +50,47 @@ static class Check
         Require(!g.Muted && sounds==1,"turn sound on");
         g.Press(Button.Audio);
         Require(g.Muted && sounds==1,"turn sound off");
-        for(int i=0;i<8;i++) { g.Press(Button.Bigger); g.Press(Button.Raise); }
-        Require(g.SizeStep==4 && g.LiftStep==4 && sounds==1,"upper bounds");
+        for(int i=0;i<8;i++) g.Press(Button.Bigger);
+        Require(g.SizeStep==4 && sounds==1,"upper bounds");
+        var view=new View(g,System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt"),delegate {});
+        view.Draw();
+        int writes=0;
+        g.Store=data=>{ saved=data; writes++; };
+        view.BeginDrag(7,Button.Right,894);
+        view.Drag(8,0);
+        view.EndDrag(8);
+        Require(view.Dragging && view.ControlY==881,"second finger stole drag");
+        view.Drag(7,694);
+        Require(view.ControlY==681 && writes==0,"grab offset or drag write");
+        view.EndDrag(7);
+        Require(!view.Dragging && writes==1,"save on release");
+        view.BeginDrag(9,Button.Left,681);
+        view.Drag(9,-100);
+        view.CancelDrag();
+        Require(view.ControlY==681 && writes==1,"cancel restores position");
+        view.BeginDrag(9,Button.Jump,681);
+        view.EndDrag(9);
+        Require(writes==1,"tap wrote settings");
+        view.BeginDrag(10,Button.Left,681);
+        view.Drag(10,790);
+        view.Fit(720,1516,64,20);
+        Require(!view.Dragging && writes==1 && view.ControlY>681,"resize during drag");
         var loaded=new Game();
         loaded.Load(saved);
-        Require(loaded.SizeStep==4 && loaded.LiftStep==4 && loaded.Muted &&
+        Require(loaded.SizeStep==4 && loaded.Lift==g.Lift && loaded.Lift.HasValue && loaded.Muted &&
             loaded.Unlocked==2 && loaded.Times[0]==7.25f && loaded.Best[1]==2,"saved controls and scores");
-        for(int i=0;i<8;i++) { g.Press(Button.Smaller); g.Press(Button.Lower); }
-        Require(g.SizeStep==0 && g.LiftStep==0,"lower bounds");
+        loaded.Load("0,3,4|3,9");
+        Require(!loaded.Lift.HasValue && loaded.LiftStep==4,"legacy position");
+        var legacy=new View(loaded,"",delegate {});
+        Require(legacy.ControlY==809,"legacy height changed");
+        loaded.Press(Button.Settings);
+        loaded.SetLift(1);
+        loaded.Press(Button.Bigger);
+        Require(Math.Abs(legacy.ControlY-545.6f)<0.01f,"resize crossed midpoint");
+        loaded.Load("0,2,1,NaN");
+        Require(!loaded.Lift.HasValue,"invalid position");
+        for(int i=0;i<8;i++) g.Press(Button.Smaller);
+        Require(g.SizeStep==0,"lower bounds");
         g.Accept();
         Require(g.Page==Page.Home,"settings close");
         g.Press(Button.Map);
