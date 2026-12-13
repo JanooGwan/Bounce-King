@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Sky
 {
@@ -12,7 +13,9 @@ namespace Sky
         readonly AudioClip[] clips=new AudioClip[7];
         Camera eye;
         UnityTemple temple;
-        int previousRate;
+        int previousRate, previousInterval, screenWidth, screenHeight;
+        Rect previousSafe;
+        bool idle;
         bool dirty=true;
         AudioSource speaker;
         View view;
@@ -22,6 +25,8 @@ namespace Sky
         void Awake()
         {
             previousRate=Application.targetFrameRate;
+            previousInterval=OnDemandRendering.renderFrameInterval;
+            OnDemandRendering.renderFrameInterval=1;
             Application.targetFrameRate=Application.isMobilePlatform && SystemInfo.systemMemorySize<3000 ? 30 : 60;
             eye=GetComponent<Camera>();
             eye.orthographic=true;
@@ -54,19 +59,26 @@ namespace Sky
         void OnDestroy()
         {
             Application.targetFrameRate=previousRate;
+            OnDemandRendering.renderFrameInterval=previousInterval;
             if(temple!=null) temple.Dispose();
             foreach(AudioClip clip in clips) if(clip) Destroy(clip);
         }
 
         void Fit()
         {
+            int width=Screen.width, height=Screen.height;
             Rect safe=Screen.safeArea;
+            if(width==screenWidth && height==screenHeight && safe==previousSafe) return;
+            screenWidth=width;
+            screenHeight=height;
+            previousSafe=safe;
+            dirty=true;
             scale=Mathf.Min(safe.width/540,safe.height/960);
             if(scale<=0) { scale=1; return; }
-            eye.orthographicSize=Screen.height/(2*scale);
-            eye.transform.position=new Vector3(270+(Screen.width*0.5f-safe.center.x)/scale,
-                -480+(Screen.height*0.5f-safe.center.y)/scale,-1100);
-            bounds=new Rect(safe.center.x-270*scale,Screen.height-safe.center.y-480*scale,
+            eye.orthographicSize=height/(2*scale);
+            eye.transform.position=new Vector3(270+(width*0.5f-safe.center.x)/scale,
+                -480+(height*0.5f-safe.center.y)/scale,-1100);
+            bounds=new Rect(safe.center.x-270*scale,height-safe.center.y-480*scale,
                 540*scale,960*scale);
         }
 
@@ -112,8 +124,16 @@ namespace Sky
                 Pointer(Input.mousePosition,Input.GetMouseButtonDown(0),ref left,ref right);
 
             game.Tick(Time.unscaledDeltaTime,(right?1:0)-(left?1:0),false);
-            if(dirty || last!=game.Page || world!=game.World || muted!=game.Muted ||
-                game.Page==Page.Home || game.Page==Page.Play)
+            bool redraw=dirty || last!=game.Page || world!=game.World || muted!=game.Muted ||
+                game.Page==Page.Home || game.Page==Page.Play;
+            // Keep polling input every Update. Only skip renders on unchanged static pages.
+            bool resting=!redraw;
+            if(idle!=resting)
+            {
+                idle=resting;
+                OnDemandRendering.renderFrameInterval=idle?4:1;
+            }
+            if(redraw)
             {
                 temple.Draw();
                 dirty=false;

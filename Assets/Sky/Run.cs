@@ -10,14 +10,48 @@ namespace Sky
         public const float Dt = 1f/120;
         public const float Radius = 18, Slab = 16;
         public readonly Pad[] Pads;
-        public float X = 270, Y, Speed = 842, Camera, Time, LastStar = -1;
-        public float PreviousX = 270, PreviousY, PreviousCamera;
+        public float X,Y,Speed,Camera,Time,LastStar;
+        public float PreviousX,PreviousY,PreviousCamera;
         public int Stars, Last;
-        public bool Charged = true;
+        public bool Charged;
         public Result End;
         public Action<Cue> Sound;
 
-        public Run(int level) { Pads = Course.Make(level); }
+        internal int FirstPad { get; private set; }
+        internal int PadLimit { get; private set; }
+
+        public Run(int level)
+        {
+            Pads=Course.Make(level);
+            ResetBall();
+        }
+
+        internal void Restart()
+        {
+            for(int i=0;i<Pads.Length;i++) Pads[i].Reset(i,Pads.Length);
+            ResetBall();
+        }
+
+        void ResetBall()
+        {
+            X=PreviousX=270;
+            Y=PreviousY=Camera=PreviousCamera=Time=0;
+            Speed=842;
+            LastStar=-1;
+            Charged=true;
+            End=Result.None;
+            FirstPad=PadLimit=Last=Stars=0;
+            AdvanceWindow();
+        }
+
+        // Pads are ordered by height and the camera can only climb. Include
+        // the render range (-306..779) plus one step of interpolation slack.
+        // A falling ball is out at camera - 262, before any pad is retired.
+        void AdvanceWindow()
+        {
+            while(FirstPad<PadLimit && Pads[FirstPad].Y<Camera-320) FirstPad++;
+            while(PadLimit<Pads.Length && Pads[PadLimit].Y<=Camera+800) PadLimit++;
+        }
 
         void Play(Cue cue) { if (Sound != null) Sound(cue); }
 
@@ -26,8 +60,9 @@ namespace Sky
             float x=Math.Max(Radius,Math.Min(540-Radius,X+axis*315*Dt));
             Speed-=2220*Dt;
             float y=Y+Speed*Dt;
-            foreach(Pad p in Pads)
+            for(int i=FirstPad;i<PadLimit;i++)
             {
+                Pad p=Pads[i];
                 if(!p.Solid) continue;
                 float limit=p.Width/2+Radius;
                 float ceiling=p.Y-Slab-2*Radius;
@@ -65,7 +100,8 @@ namespace Sky
             Camera = Math.Max(Camera, Y-238);
             if (Y+2*Radius < Camera-226) { End=Result.Fall; Play(Cue.Fail); return; }
 
-            for (int i=0; i<Pads.Length; i++)
+            if(Camera!=PreviousCamera) AdvanceWindow();
+            for(int i=FirstPad;i<PadLimit;i++)
             {
                 Pad p = Pads[i];
                 if (p.Gone) continue;

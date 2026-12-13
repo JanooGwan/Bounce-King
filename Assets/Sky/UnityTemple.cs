@@ -16,8 +16,9 @@ namespace Sky
             readonly Mesh mesh;
             readonly Material material;
             readonly GameObject node;
+            int lastCount=-1;
 
-            public Batch(string name, int vertexCount, int indexCount, Texture texture)
+            public Batch(string name, int vertexCount, ushort[] indices, Texture texture)
             {
                 node=new GameObject(name);
                 // Rotate from the game's right/down/near coordinates to Unity's axes.
@@ -28,7 +29,9 @@ namespace Sky
                 var color=new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4);
                 mesh.SetVertexBufferParams(vertexCount,position,color,
                         new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
-                mesh.SetIndexBufferParams(indexCount,IndexFormat.UInt16);
+                mesh.SetIndexBufferParams(indices.Length,IndexFormat.UInt16);
+                // Every sprite uses the same pair of triangles for the life of the mesh.
+                mesh.SetIndexBufferData(indices,0,0,indices.Length,Flags);
                 mesh.subMeshCount=1;
                 mesh.bounds=bounds;
                 const string shader="Sky/TempleInk";
@@ -44,11 +47,12 @@ namespace Sky
                 renderer.motionVectorGenerationMode=MotionVectorGenerationMode.ForceNoMotion;
             }
 
-            public void Upload<T>(T[] vertices,int count,ushort[] indices,int length) where T:struct
+            public void Upload(Ink[] vertices,int count)
             {
                 mesh.SetVertexBufferData(vertices,0,0,count,0,Flags);
-                mesh.SetIndexBufferData(indices,0,0,length,Flags);
-                mesh.SetSubMesh(0,new SubMeshDescriptor(0,length,MeshTopology.Triangles)
+                if(lastCount==count) return;
+                lastCount=count;
+                mesh.SetSubMesh(0,new SubMeshDescriptor(0,count/4*6,MeshTopology.Triangles)
                     {bounds=bounds,vertexCount=count},Flags);
             }
 
@@ -74,7 +78,6 @@ namespace Sky
         }
 
         readonly Ink[] quads=new Ink[4*128];
-        readonly ushort[] triangles=new ushort[6*128];
         readonly Batch ui;
         readonly float du,dv;
         int count;
@@ -86,7 +89,7 @@ namespace Sky
             var art=Resources.Load<Texture2D>("Sky/Art");
             du=1f/art.width;
             dv=1f/art.height;
-            ui=new Batch("Notebook",quads.Length,triangles.Length,art);
+            var triangles=new ushort[6*128];
             view=new View(state,Resources.Load<TextAsset>("Sky/ArtIndex").text,Sprite);
             for(int i=0;i<128;i++)
             {
@@ -96,6 +99,7 @@ namespace Sky
                 triangles[j+2]=triangles[j+5]=(ushort)(v+2);
                 triangles[j+4]=(ushort)(v+3);
             }
+            ui=new Batch("Notebook",quads.Length,triangles,art);
         }
 
         void Quad(float x,float y,float w,float h,float u,float v,float uw,float vh,float alpha)
@@ -120,7 +124,7 @@ namespace Sky
             count=0;
             view.Draw();
             view.MaskEdges();
-            ui.Upload(quads,count*4,triangles,count*6);
+            ui.Upload(quads,count*4);
         }
 
         public void Dispose()

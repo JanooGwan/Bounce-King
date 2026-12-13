@@ -11,8 +11,39 @@ class Smoke
         catch(Exception error) { Console.Error.WriteLine(error.Message); Environment.Exit(1); }
     }
 
+    static void CheckClock()
+    {
+        using(var owner=new System.Windows.Forms.Control())
+        {
+            owner.CreateControl();
+            int frames=0;
+            using(var clock=new FrameClock(owner,delegate { frames++; }))
+            {
+                for(int cycle=0;cycle<2;cycle++)
+                {
+                    clock.Paused=true;
+                    int before=frames;
+                    System.Threading.Thread.Sleep(65);
+                    System.Windows.Forms.Application.DoEvents();
+                    if(frames!=before) throw new Exception("Idle clock still ticking");
+                    clock.Paused=false;
+                    var watch=System.Diagnostics.Stopwatch.StartNew();
+                    while(frames==before && watch.ElapsedMilliseconds<1500)
+                    {
+                        System.Threading.Thread.Sleep(5);
+                        System.Windows.Forms.Application.DoEvents();
+                    }
+                    if(frames==before) throw new Exception("Clock did not resume");
+                }
+                clock.Paused=true;
+            }
+        }
+        Console.WriteLine("Desktop clock pause, resume and shutdown OK");
+    }
+
     static void Verify()
     {
+        CheckClock();
         using(var frame=new Bitmap(540,960))
         using(var graphics=Graphics.FromImage(frame))
         {

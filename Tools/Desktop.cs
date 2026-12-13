@@ -134,6 +134,24 @@ sealed class Desktop : Form
         base.OnShown(e);
         previous=watch.Elapsed.TotalSeconds;
         clock=new FrameClock(this,Frame);
+        RefreshClock();
+    }
+
+    void RefreshClock()
+    {
+        if(clock==null) return;
+        bool idle=WindowState==FormWindowState.Minimized ||
+            (game.Page!=Page.Home && game.Page!=Page.Play);
+        // Exclude time spent browsing, paused or minimized from the next tick.
+        if(clock.Paused && !idle) previous=watch.Elapsed.TotalSeconds;
+        clock.Paused=idle;
+        Invalidate();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        RefreshClock();
     }
 
     static SoundPlayer Clip(Cue cue)
@@ -167,22 +185,19 @@ sealed class Desktop : Form
         bool right=held.Contains(Keys.Right) || held.Contains(Keys.D) || pointer==Button.Right;
         game.Tick((float)(now-previous),(right?1:0)-(left?1:0),false);
         previous=now;
-        if(WindowState!=FormWindowState.Minimized &&
-            (game.Page==Page.Home || game.Page==Page.Play || game.Page!=lastPaintedPage))
-            Invalidate();
+        if(game.Page==Page.Play || game.Page==Page.Home) Invalidate();
+        else RefreshClock();
     }
 
-    Page lastPaintedPage;
     protected override void OnPaint(PaintEventArgs e)
     {
         painter.Draw(e.Graphics,zoom);
-        lastPaintedPage=game.Page;
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {
         pointer=painter.View.Hit(e.X/zoom,e.Y/zoom);
         game.Press(pointer);
-        Invalidate();
+        RefreshClock();
     }
     protected override void OnMouseUp(MouseEventArgs e) { pointer=Button.None; }
     protected override bool IsInputKey(Keys key)
@@ -192,17 +207,19 @@ sealed class Desktop : Form
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if(!held.Add(e.KeyCode)) return;
+        Page before=game.Page;
         if(e.KeyCode==Keys.Escape) game.Back();
         if(e.KeyCode==Keys.R && game.Run!=null && game.Page!=Page.Home && game.Page!=Page.Map)
             game.Start(game.Level);
         if(e.KeyCode==Keys.Space || e.KeyCode==Keys.Enter) game.Accept();
+        if(before!=game.Page) RefreshClock();
     }
     protected override void OnKeyUp(KeyEventArgs e) { held.Remove(e.KeyCode); }
     protected override void OnDeactivate(EventArgs e)
     {
         held.Clear();
         pointer=Button.None;
-        if(game.Page==Page.Play) game.Back();
+        if(game.Page==Page.Play) { game.Back(); RefreshClock(); }
         base.OnDeactivate(e);
     }
 
@@ -210,7 +227,7 @@ sealed class Desktop : Form
     {
         if(disposing)
         {
-            if(clock!=null) clock.Dispose();
+            if(clock!=null) { clock.Dispose(); clock=null; }
             painter.Dispose();
             foreach(var clip in clips.Values) clip.Dispose();
         }

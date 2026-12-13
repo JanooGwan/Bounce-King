@@ -48,15 +48,15 @@ Unity는 PlayerPrefs의 `BounceKing.Sky.v1`에, Windows 실행판은 `%LOCALAPPD
 [Art.cs](Tools/Art.cs)가 줄노트와 제목, 공과 발판, 여백의 낙서, 버튼과 글씨를 한 번 그려 [Art.png](Assets/Resources/Sky/Art.png)에 모은다. 난수의 시작값은 고정돼 있다. 다시 그려도 선이 같은 자리에 남고, 플레이 중에 새 선을 그릴 필요가 없다. 지역마다 해, 꽃, 잎, 달, 눈꽃, 행성이 여백을 따라 올라간다.
 
 - [View.cs](Assets/Sky/View.cs)가 그리기 순서와 터치 영역을 관리한다. 발판의 너비와 공의 반지름은 물리 계산에서 가져온다.
-- Unity는 [UnityTemple.cs](Assets/Sky/UnityTemple.cs)에서 이미지 101개를 하나의 텍스처로 읽고, 화면에 보이는 그림을 한 메시로 묶는다. 메모리가 3,000MB 미만인 모바일 기기에서는 30 FPS, 그 외에는 60 FPS를 목표로 한다.
-- Windows 미리보기는 [Desktop.cs](Tools/Desktop.cs)에서 같은 그림을 화면 크기에 맞춰 저장한 뒤 재사용한다.
+- Unity는 [UnityTemple.cs](Assets/Sky/UnityTemple.cs)에서 이미지 101개를 하나의 텍스처로 읽고, 화면에 보이는 그림을 한 메시로 묶는다. 삼각형을 구성하는 인덱스는 처음에 한 번만 전송한다. 맵 선택, 일시정지, 결과 화면에서 변화가 없으면 입력을 계속 확인하면서 네 프레임마다 한 번씩 그린다. 메모리가 3,000MB 미만인 모바일 기기에서는 30 FPS, 그 외에는 60 FPS를 목표로 한다.
+- Windows 미리보기는 [Desktop.cs](Tools/Desktop.cs)에서 같은 그림을 화면 크기에 맞춰 저장한 뒤 재사용한다. 정지 화면이나 최소화 상태에서는 프레임 타이머도 멈춘다.
 - 이전 3D 버전은 Git 커밋 `6fec8b8`에 남아 있다.
 
 ## 수정과 검증
 
 - [Course.cs](Assets/Sky/Course.cs)의 1~60번 경로에서 0~6은 왼쪽부터 오른쪽까지 점선 발판의 위치다. A~G는 같은 위치의 빗금 발판이다. 예를 들어 `3D`에서는 중앙 점선 발판을 밟고 바로 위의 빗금 발판을 옆으로 돌아 올라간다.
 - 61~180번은 `Challenges`에 두 글자씩 적는다. 숫자는 가로 위치, 뒤의 기호는 발판 종류다. `.`은 점선, `+`는 높은 점선, `#`은 빗금, `~`는 이동, `!`는 붕괴, `^`는 가시다. 첫 칸과 끝 칸은 출발과 도착이다.
-- [Run.cs](Assets/Sky/Run.cs)는 초당 120번 물리 계산을 진행한다. [Game.cs](Assets/Sky/Game.cs)와 [View.cs](Assets/Sky/View.cs)는 Unity와 Windows에서 함께 사용한다.
+- [Run.cs](Assets/Sky/Run.cs)는 높이순으로 놓인 발판 중 카메라 주변 구간만 초당 120번 검사한다. 같은 코스에 재도전하면 기존 발판의 위치와 별, 붕괴 상태를 초기화한다. 별 개수와 완주 시간 중 어느 쪽도 기록을 갱신하지 못하면 저장을 건너뛴다. [Game.cs](Assets/Sky/Game.cs)와 [View.cs](Assets/Sky/View.cs)는 Unity와 Windows에서 함께 사용한다.
 - [Check.cs](Tools/Check.cs)는 이동과 점프 입력으로 모든 코스에서 별 3개를 모아 완주하고, 낙사와 가시, 점프 충전, 재시도, 기록을 확인한다. [Smoke.cs](Tools/Smoke.cs)는 Windows에서 화면과 버튼을 검사한다.
 - 그림을 수정하면 나눔바른펜과 Segoe Print가 설치된 Windows에서 `.\Tools\build.ps1 -Art`로 그림과 좌표 목록을 함께 갱신한다. 기존 그림을 사용해 빌드할 때는 글꼴을 설치할 필요가 없다.
-- `.\Tools\build.ps1 -ProfileFrames`로 540×960 화면을 180회 그려 프레임 간격과 갱신·그리기 시간을 측정한다. 실제 모니터 출력과 오디오 시간은 포함하지 않는다.
+- `.\Tools\build.ps1 -ProfileFrames`로 Windows 미리보기에서 마지막 코스 재도전과 자동 완주, 기록 처리, 메뉴와 플레이 화면 배치에 걸리는 시간과 메모리 할당량을 측정한다. 이어서 540×960 화면을 180회 그려 프레임 간격과 갱신·그리기 시간을 확인한다. 모니터 출력, 오디오, 디스크 쓰기는 측정에서 제외한다.

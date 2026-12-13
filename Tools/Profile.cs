@@ -19,11 +19,52 @@ static class Profile
             name,sum/samples.Count,samples[samples.Count*95/100],samples[samples.Count-1],late,samples.Count);
     }
 
+    // Fixed workloads so the physics and menu costs can be compared without
+    // depending on a monitor refresh rate, vsync, or file system latency.
+    static void Measure(string label,int count,Action work)
+    {
+        work();
+        var watch=new Stopwatch();
+        long allocated=GC.GetAllocatedBytesForCurrentThread();
+        watch.Start();
+        for(int i=0;i<count;i++) work();
+        watch.Stop();
+        long bytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
+        Console.WriteLine("{0} x{1}: {2:F2} ms; {3} managed bytes",label,count,
+            watch.Elapsed.TotalMilliseconds,bytes);
+    }
+
+    static void Workloads()
+    {
+        var game=new Game { Unlocked=Course.Count-1 };
+        int last=Course.Count-1;
+        Measure("Restart stage 180",10000,delegate { game.Start(last); });
+        Measure("Play through stage 180",200,delegate
+        {
+            game.Start(last);
+            Run r=game.Run;
+            for(int i=0;i<7200 && r.End==Result.None;i++) r.Step(Pilot.Axis(r),Pilot.Tap(r));
+            if(r.End!=Result.Clear || r.Stars!=3) throw new Exception("incomplete run");
+        });
+        for(int i=0;i<Course.Count;i++) game.Record(i,3,15);
+        int saves=0;
+        game.Store=delegate { saves++; };
+        Measure("Repeat without a new record",500,delegate { game.Record(last,2,20); });
+        Console.WriteLine("Save callbacks including warmup: "+saves);
+        var view=new Sky.View(game,System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt"),
+            delegate { });
+        game.Press(Sky.Button.Map);
+        Measure("Map layout",1000,view.Draw);
+        game.Start(last);
+        Measure("Gameplay layout",10000,view.Draw);
+    }
+
     [STAThread]
     static void Main()
     {
-        var game=new Game();
-        game.Start(0);
+        Workloads();
+        var game=new Game { Unlocked=Course.Count-1 };
+        game.Start(Course.Count-1);
         using(var window=new Control())
         using(var frame=new Bitmap(540,960))
         using(var surface=Graphics.FromImage(frame))

@@ -25,6 +25,13 @@ namespace Sky
         static readonly string[] Lines={"dash","dash2","dash3"};
         static readonly string[] Margins={"sun","flower","leaf","moon","snow","planet"};
         static readonly string[] Digits={"0","1","2","3","4","5","6","7","8","9"};
+        static readonly string[] WorldNumbers=MakeWorldNumbers();
+        static string[] MakeWorldNumbers()
+        {
+            var numbers=new string[Course.Worlds];
+            for(int i=0;i<numbers.Length;i++) numbers[i]=(i+1)+"/"+Course.Worlds;
+            return numbers;
+        }
         int lastTotal=-1;
         string totalLabel;
 
@@ -62,6 +69,15 @@ namespace Sky
         {
             Region src=sprites[key];
             Pic(key,x,y,src.W*height/src.H,height);
+        }
+
+        // Draw two or three digits from the atlas without formatting strings.
+        void StageNumber(int stage,float x,float y,float h)
+        {
+            float step=h*0.78f;
+            if(stage>=100) Label(Digits[stage/100],x-step,y,h);
+            Label(Digits[stage/10%10],stage>=100?x:x-step/2,y,h);
+            Label(Digits[stage%10],stage>=100?x+step:x+step/2,y,h);
         }
 
         void Number(string s,float x,float y,float h)
@@ -193,7 +209,7 @@ namespace Sky
                 float x=162+i%2*216;
                 float y=291+i/2*118;
                 Pic(current?"tileOn":"tile",x,y,200,100,locked?0.37f:1);
-                Number((index+1).ToString("00"),x-47,y,27);
+                StageNumber(index+1,x-47,y,27);
                 if(locked) Pic("lock",x+46,y,18,22);
                 else
                 {
@@ -202,7 +218,7 @@ namespace Sky
                 }
             }
             Label("WORLD",237,893,15);
-            Number((game.World+1)+"/"+Course.Worlds,330,893,19);
+            Number(WorldNumbers[game.World],330,893,19);
         }
 
         string Hint()
@@ -232,8 +248,9 @@ namespace Sky
             Pic("plane",457,(drift+753)%1100-60,85,56,0.34f);
             float bx=r.PreviousX+(r.X-r.PreviousX)*t;
             float by=baseY-r.PreviousY-(r.Y-r.PreviousY)*t-Run.Radius;
-            foreach(Pad p in r.Pads)
+            for(int i=r.FirstPad;i<r.PadLimit;i++)
             {
+                Pad p=r.Pads[i];
                 float y=baseY-p.Y;
                 if(p.Gone || y< -45 || y>1040) continue;
                 float width=p.Width;

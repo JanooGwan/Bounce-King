@@ -12,6 +12,14 @@ namespace Sky
         public float BreakAt;
         public float Travel=42;
         public double Rate=2.4;
+        internal void Reset(int index,int count)
+        {
+            X=Origin;
+            Gone=false;
+            BreakAt=0;
+            Star=index==count/4 || index==count/2 || index==3*count/4;
+        }
+
         public bool Solid { get { return Kind==Kind.Solid; } }
     }
 
@@ -191,9 +199,9 @@ namespace Sky
                 p.High=type=='+' || Math.Abs(delta)>=3 || (type=='#' && delta==0);
                 if(i!=0) height+=p.High ? 236+chapter*2+beat*2 : 126+chapter+beat*2;
                 p.Y=height;
-                p.Origin=p.X=270+(lane-3)*68;
+                p.Origin=270+(lane-3)*68;
                 p.Width=80-chapter*2-beat;
-                p.Star=i==pads.Length/4 || i==pads.Length/2 || i==3*pads.Length/4;
+                p.Reset(i,pads.Length);
                 if(i==0) p.Width=176;
                 else if(i==pads.Length-1) { p.Kind=Kind.Goal; p.Width=116; }
                 else switch(type)
@@ -241,9 +249,9 @@ namespace Sky
                 // Leave room at the first apex to move around the slab before jumping.
                 if(i>0) height+=p.High ? 218+beat*2 : 112+beat*2+world*2;
                 p.Y=height;
-                p.Origin=p.X=270+(lane-3)*68;
+                p.Origin=270+(lane-3)*68;
                 p.Width=i==0?196:Math.Min(126,132-world*7-beat*2);
-                p.Star=i==path.Length/4 || i==path.Length/2 || i==3*path.Length/4;
+                p.Reset(i,pads.Length);
 
                 if(i==path.Length-1) { p.Kind=Kind.Goal; p.Width=126; }
                 else if(solid)

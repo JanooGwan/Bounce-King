@@ -211,9 +211,14 @@ static class Check
         Require(game.Page == Page.Lost, "lost");
         game.Accept();
         Require(game.Run.Time == 0 && game.Page == Page.Play, "retry");
+        int writes=0;
+        game.Store=delegate { writes++; };
         game.Record(0,3,11);
         game.Record(0,1,15);
         game.Record(0,0,10);
+        Require(writes==2,"saved an unchanged score");
+        game.Press(Button.Audio);
+        Require(writes==3,"mute setting not saved");
         var copy = new Game();
         copy.Load(game.Save());
         Require(copy.Best[0] == 3 && copy.Times[0] == 10 && copy.Unlocked == 1, "save");
@@ -239,8 +244,22 @@ static class Check
         Require(copy.Page==Page.Won,"ending");
         copy.Accept();
         Require(copy.Page==Page.Map,"exit last course");
+        Run completed=copy.Run;
         copy.Start(last);
-        foreach (Pad p in copy.Run.Pads) Require(!p.Gone && p.BreakAt==0,"reset fragile");
+        Require(completed==copy.Run && copy.Run.End==Result.None && copy.Run.Charged &&
+            copy.Run.Last==0 && copy.Run.Stars==0 && copy.Run.Time==0 && copy.Run.Camera==0 &&
+            copy.Run.X==270 && copy.Run.Y==0 && copy.Run.PreviousX==270 && copy.Run.PreviousY==0,
+            "retry must reset the existing run");
+        var baseline=Course.Make(last);
+        for(int i=0;i<baseline.Length;i++)
+        {
+            Pad p=copy.Run.Pads[i];
+            Require(!p.Gone && p.BreakAt==0 && p.X==baseline[i].X && p.Star==baseline[i].Star,
+                "retry failed to restore pad "+i);
+        }
+        while(copy.Page==Page.Play && copy.Run.Time<60)
+            copy.Tick(Run.Dt,Pilot.Axis(copy.Run),Pilot.Tap(copy.Run));
+        Require(copy.Page==Page.Won && copy.Run.Stars==3,"replay after retry");
         Console.WriteLine("Input, fall, pause, retry and progress OK");
     }
 }

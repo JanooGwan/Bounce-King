@@ -26,9 +26,13 @@ namespace Sky
         {
             if (index < 0 || index > Unlocked) return;
             World = index/10;
-            Level = index;
-            Run = new Run(index);
-            Run.Sound = Play;
+            if(Run!=null && Level==index) Run.Restart();
+            else
+            {
+                Level=index;
+                Run=new Run(index);
+                Run.Sound=Play;
+            }
             accumulator = 0;
             Switch(Page.Play);
         }
@@ -112,6 +116,7 @@ namespace Sky
 
         public void Record(int index, int stars, float time)
         {
+            if(Times[index]>0 && time>=Times[index] && stars<=Best[index]) return;
             Best[index]=Math.Max(Best[index],stars);
             Times[index]=Times[index] == 0 ? time : Math.Min(Times[index],time);
             Unlocked=Math.Min(Course.Count-1,Math.Max(Unlocked,index+1));

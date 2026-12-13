@@ -18,7 +18,21 @@ sealed class FrameClock : IDisposable
     readonly Thread thread;
     readonly Control owner;
     readonly MethodInvoker render;
-    volatile bool stopping;
+    readonly AutoResetEvent wake=new AutoResetEvent(false);
+    volatile bool stopping,paused;
+
+    // Page changes arrive on the UI thread even when the worker is asleep.
+    public bool Paused
+    {
+        get { return paused; }
+        set
+        {
+            if(paused==value) return;
+            paused=value;
+            if(!paused) wake.Set();
+        }
+    }
+
     int pending;
 
     public FrameClock(Control control,Action tick)
@@ -26,7 +40,7 @@ sealed class FrameClock : IDisposable
         owner=control;
         render=delegate
         {
-            try { if(!stopping) tick(); }
+            try { if(!stopping && !paused) tick(); }
             finally { Interlocked.Exchange(ref pending,0); }
         };
         thread=new Thread(Loop) { IsBackground=true,Name="Bounce King frame clock" };
@@ -45,6 +59,12 @@ sealed class FrameClock : IDisposable
             double next=step;
             while(!stopping)
             {
+                if(paused)
+                {
+                    wake.WaitOne();
+                    next=clock.Elapsed.TotalMilliseconds+step;
+                    continue;
+                }
                 double remaining=next-clock.Elapsed.TotalMilliseconds;
                 if(remaining>0)
                 {
@@ -68,6 +88,8 @@ sealed class FrameClock : IDisposable
     public void Dispose()
     {
         stopping=true;
+        wake.Set();
         thread.Join();
+        wake.Dispose();
     }
 }
