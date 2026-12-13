@@ -14,6 +14,8 @@ using View=Sky.View;
 sealed class Painter : IDisposable
 {
     public readonly View View;
+    readonly Game state;
+    readonly TempleRaster temple=new TempleRaster();
     readonly Bitmap art;
     readonly Dictionary<long,Bitmap> images=new Dictionary<long,Bitmap>();
     readonly Dictionary<int,SolidBrush> brushes=new Dictionary<int,SolidBrush>();
@@ -22,6 +24,7 @@ sealed class Painter : IDisposable
 
     public Painter(Game game)
     {
+        state=game;
         Assembly assembly=typeof(Painter).Assembly;
         using(var stream=assembly.GetManifestResourceStream("Art"))
         using(var source=new Bitmap(stream))
@@ -71,6 +74,7 @@ sealed class Painter : IDisposable
 
     public void Draw(Graphics graphics,float scale)
     {
+        temple.Draw(state,graphics,scale);
         output=graphics;
         zoom=scale;
         View.Draw();
@@ -81,6 +85,7 @@ sealed class Painter : IDisposable
         foreach(Bitmap image in images.Values) image.Dispose();
         foreach(SolidBrush brush in brushes.Values) brush.Dispose();
         art.Dispose();
+        temple.Dispose();
     }
 }
 

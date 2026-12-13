@@ -10,7 +10,10 @@ namespace Sky
         const string SaveKey="BounceKing.Sky.v1";
         readonly Game game=new Game();
         readonly AudioClip[] clips=new AudioClip[7];
-        Texture2D atlas;
+        Camera eye;
+        UnityTemple temple;
+        int previousRate;
+        bool dirty=true;
         AudioSource speaker;
         View view;
         Rect bounds;
@@ -18,12 +21,19 @@ namespace Sky
 
         void Awake()
         {
-            Application.targetFrameRate=60;
-            atlas=Resources.Load<Texture2D>("Sky/Art");
-            string index=Resources.Load<TextAsset>("Sky/ArtIndex").text;
-            view=new View(game,index,DrawRegion);
+            previousRate=Application.targetFrameRate;
+            Application.targetFrameRate=Application.isMobilePlatform && SystemInfo.systemMemorySize<3000 ? 30 : 60;
+            eye=GetComponent<Camera>();
+            eye.orthographic=true;
+            eye.allowHDR=false;
+            eye.allowMSAA=false;
+            eye.farClipPlane=2200;
+            temple=new UnityTemple(game);
+            view=temple.View;
             game.Load(PlayerPrefs.GetString(SaveKey,""));
             game.Store=Save;
+            Fit();
+            temple.Draw();
             speaker=gameObject.AddComponent<AudioSource>();
             foreach(Cue cue in Enum.GetValues(typeof(Cue)))
             {
@@ -43,6 +53,8 @@ namespace Sky
 
         void OnDestroy()
         {
+            Application.targetFrameRate=previousRate;
+            if(temple!=null) temple.Dispose();
             foreach(AudioClip clip in clips) if(clip) Destroy(clip);
         }
 
@@ -50,6 +62,10 @@ namespace Sky
         {
             Rect safe=Screen.safeArea;
             scale=Mathf.Min(safe.width/540,safe.height/960);
+            if(scale<=0) { scale=1; return; }
+            eye.orthographicSize=Screen.height/(2*scale);
+            eye.transform.position=new Vector3(270+(Screen.width*0.5f-safe.center.x)/scale,
+                -480+(Screen.height*0.5f-safe.center.y)/scale,-1100);
             bounds=new Rect(safe.center.x-270*scale,Screen.height-safe.center.y-480*scale,
                 540*scale,960*scale);
         }
@@ -65,6 +81,9 @@ namespace Sky
         void Update()
         {
             Fit();
+            Page last=game.Page;
+            int world=game.World;
+            bool muted=game.Muted;
             bool left=Input.GetKey(KeyCode.LeftArrow) || Input.GetKey(KeyCode.A);
             bool right=Input.GetKey(KeyCode.RightArrow) || Input.GetKey(KeyCode.D);
             if(Input.GetKeyDown(KeyCode.Escape))
@@ -93,35 +112,23 @@ namespace Sky
                 Pointer(Input.mousePosition,Input.GetMouseButtonDown(0),ref left,ref right);
 
             game.Tick(Time.unscaledDeltaTime,(right?1:0)-(left?1:0),false);
+            if(dirty || last!=game.Page || world!=game.World || muted!=game.Muted ||
+                game.Page==Page.Home || game.Page==Page.Play)
+            {
+                temple.Draw();
+                dirty=false;
+            }
         }
 
         void OnApplicationPause(bool paused)
         {
-            if(paused && game.Page==Page.Play) game.Back();
+            if(paused && game.Page==Page.Play) { game.Back(); dirty=true; }
         }
 
         void OnApplicationFocus(bool focused)
         {
-            if(!focused && game.Page==Page.Play) game.Back();
+            if(!focused && game.Page==Page.Play) { game.Back(); dirty=true; }
         }
 
-        void OnGUI()
-        {
-            if(Event.current.type!=EventType.Repaint || view==null) return;
-            Fit();
-            GUI.BeginGroup(bounds);
-            view.Draw();
-            GUI.color=Color.white;
-            GUI.EndGroup();
-        }
-
-        void DrawRegion(Region src,float x,float y,float w,float h,float alpha)
-        {
-            float px=1f/atlas.width, py=1f/atlas.height;
-            var uv=new Rect(src.X*px,1-(src.Y+src.H)*py,src.W*px,src.H*py);
-            if(src.Flat) uv=new Rect((src.X+4)*px,1-(src.Y+8)*py,4*px,4*py);
-            GUI.color=new Color(1,1,1,alpha);
-            GUI.DrawTextureWithTexCoords(new Rect(x*scale,y*scale,w*scale,h*scale),atlas,uv,true);
-        }
     }
 }

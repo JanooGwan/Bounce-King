@@ -38,6 +38,26 @@ static class Check
     static void Main()
     {
         CheckSurfaces();
+        var geometry=new Temple();
+        int vertices=0,triangles=0,samples=0;
+        Require(System.Runtime.InteropServices.Marshal.SizeOf(typeof(Point3))==16,"GPU layout");
+        Action<Game> sample=delegate(Game session)
+        {
+            geometry.Build(session);
+            vertices=Math.Max(vertices,geometry.VertexCount);
+            triangles=Math.Max(triangles,geometry.IndexCount/3);
+            samples++;
+            Require(geometry.VertexCount>0 && geometry.IndexCount%3==0,"geometry missing");
+            for(int j=0;j<geometry.IndexCount;j++)
+                if(geometry.Indices[j]>=geometry.VertexCount) Require(false,"GPU index out of range");
+            for(int j=0;j<geometry.VertexCount;j++)
+            {
+                Point3 point=geometry.Vertices[j];
+                if(!(point.Z> -900 && point.Z<900 && Math.Abs(point.X)<1200 && Math.Abs(point.Y)<1900))
+                    Require(false,"invalid camera coordinates");
+            }
+        };
+        sample(new Game());
         int solids=0, returns=0;
         var shapes = new HashSet<string>();
         int landings = 0, ferries = 0, broken = 0, thorns = 0;
@@ -95,12 +115,14 @@ static class Check
                 {
                     Run r=session.Run;
                     session.Tick(1f/fps,Pilot.Axis(r),Pilot.Tap(r));
+                    if(fps==30 && frame%6==0) sample(session);
                 }
                 Require(session.Page==Page.Won && session.Run.Stars==3,
                     fps+" FPS, level "+(level+1));
             }
             Console.WriteLine("All courses cleared at "+fps+" FPS");
         }
+        Console.WriteLine("Mesh samples {0}, peak vertices {1}, peak triangles {2}",samples,vertices,triangles);
 
         var run = new Run(0);
         for (int i=0;i<35;i++) run.Step(0,false);
@@ -117,6 +139,7 @@ static class Check
         var game = new Game();
         game.Press(Button.Map);
         game.Press(Button.Next);
+        sample(game);
         game.Accept();
         Require(game.Page==Page.Map && game.World==1, "locked world started another course");
         game.Start(0);
