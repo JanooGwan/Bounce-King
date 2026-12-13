@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/SkyCampaign.unity
+    guid: 6a5b9683bf1246329006699e838678ca
+  - enabled: 1
     path: Assets/Scenes/StartGame.unity
     guid: 79efde1bb4356e04c8d40ba62cc674b9
   - enabled: 1
