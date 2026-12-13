@@ -21,6 +21,17 @@ class Smoke
                 window.DrawToBitmap(frame, new Rectangle(0,0,540,960));
                 Console.WriteLine("Desktop form, resources, audio initialization and initial paint OK");
             }
+            var practice=Desktop.Practice();
+            using(var trial=new Painter(practice))
+            {
+                trial.Draw(graphics,1);
+                frame.Save("Builds/practice.png",ImageFormat.Png);
+                practice.Press(trial.View.Hit(162,291));
+                if(practice.Page!=Page.Play || practice.Level!=60 || practice.Store!=null)
+                    throw new Exception("Practice must start at stage 61 without persistence");
+                practice.Start(Course.Count-1);
+                if(practice.Level!=Course.Count-1) throw new Exception("Locked practice stage");
+            }
             var g=new Game();
             using(var painter=new Painter(g))
             {
@@ -72,11 +83,12 @@ class Smoke
                 for(int i=0;i<120;i++) g.Tick(0.02f,-1,false);
                 snap("fail");
                 press(267,580,Button.Accept);
-                for(int i=0;i<60;i++) g.Record(i,i%4,15);
-                for(int i=0;i<60;i++)
+                for(int i=0;i<Course.Count;i++) g.Record(i,i%4,15);
+                for(int i=0;i<Course.Count;i++)
                 {
                     g.Start(i);
                     if(i%10==0) snap("world"+i);
+                    if(i==99) snap("hundred");
                     for(int k=0;k<7200 && g.Page==Page.Play;k++)
                     {
                         Run r=g.Run;
@@ -84,10 +96,25 @@ class Smoke
                         if(i==32 && k==460) snap("night");
                     }
                     if(g.Page!=Page.Won || g.Run.Stars!=3) throw new Exception("finish "+i);
-                    if(i==59) snap("finish");
+                    if(i==Course.Count-1) snap("finish");
                 }
                 press(270,579,Button.Accept);
                 snap("cleared");
+                if(g.World!=Course.Worlds-1) throw new Exception("Final world");
+                for(int w=Course.Worlds-1;w>=0;w--)
+                {
+                    painter.Draw(graphics,1);
+                    if(g.World!=w) throw new Exception("Skipped world "+w);
+                    if(w>0) press(66,172,Button.Previous);
+                }
+                for(int w=1;w<Course.Worlds;w++)
+                {
+                    painter.Draw(graphics,1);
+                    press(474,172,Button.Next);
+                }
+                painter.Draw(graphics,1);
+                press(378,763,Button.Stage+9);
+                if(g.Level!=Course.Count-1) throw new Exception("Last stage button");
                 Console.WriteLine("Rendered home, stages, play, pause, fail, all worlds and ending. Pointer actions OK");
             }
         }

@@ -69,7 +69,7 @@ namespace Sky
             {
                 Pad p = Pads[i];
                 if (p.Gone) continue;
-                if (p.Kind == Kind.Ferry) p.X = p.Origin + 42*(float)Math.Sin(Time*2.4 + i);
+                if (p.Kind == Kind.Ferry) p.X = p.Origin + p.Travel*(float)Math.Sin(Time*p.Rate + i);
                 if (p.BreakAt > 0 && Time >= p.BreakAt) { p.Gone = true; continue; }
                 float dx = X-p.X, dy = Y-p.Y;
                 if (p.Kind == Kind.Thorns && dy > -34 && dy < 27 &&

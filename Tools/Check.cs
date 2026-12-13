@@ -38,6 +38,7 @@ static class Check
     static void Main()
     {
         CheckSurfaces();
+        Require(Course.Count==180,"expected 180 stages");
         string index=System.IO.File.ReadAllText("Assets/Resources/Sky/ArtIndex.txt");
         int peak=0,samples=0;
         var regions=new Dictionary<string,Region>();
@@ -93,7 +94,7 @@ static class Check
         int solids=0, returns=0;
         var shapes = new HashSet<string>();
         int landings = 0, ferries = 0, broken = 0, thorns = 0;
-        for (int level = 0; level < 60; ++level)
+        for (int level = 0; level < Course.Count; ++level)
         {
             var r = new Run(level);
             string shape = "";
@@ -112,6 +113,18 @@ static class Check
                 }
             }
             Require(shapes.Add(shape), "duplicate " + level);
+            if(level>=60)
+            {
+                int high=0,narrow=0,hazards=0;
+                foreach(Pad p in r.Pads)
+                {
+                    if(p.High) high++;
+                    if(p.Width<=78) narrow++;
+                    if(p.Kind==Kind.Thorns || p.Kind==Kind.Fragile || p.Kind==Kind.Ferry) hazards++;
+                }
+                Require(r.Pads.Length>=22 && high>=5 && narrow>=6 && hazards>=8,
+                    "missing challenge in course "+(level+1));
+            }
             int before=solids;
             for(int i=1;i<r.Pads.Length;i++)
                 if(r.Pads[i].Solid)
@@ -130,7 +143,7 @@ static class Check
                 if (p.Kind==Kind.Ferry && p.Origin!=p.X) ferries++;
             }
         }
-        Console.WriteLine("60 unique courses, 180 stars, " + landings + " climbs");
+        Console.WriteLine("{0} unique courses, {1} stars, {2} climbs",Course.Count,Course.Count*3,landings);
         Require(returns>=20,"missing vertical returns");
         Console.WriteLine("Solids {0}, vertical returns {1}",solids,returns);
         Require(ferries>0 && broken>0 && thorns>0,"missing obstacle");
@@ -155,6 +168,21 @@ static class Check
             Console.WriteLine("All courses cleared at "+fps+" FPS");
         }
         Console.WriteLine("Notebook samples {0}, peak quads {1}",samples,peak);
+
+        // At 30 Hz these thresholds shift the second jump by about one frame.
+        foreach(int threshold in new[]{0,145})
+        for(int level=60;level<Course.Count;level++)
+        {
+            var r=new Run(level);
+            for(int frame=0;frame<1800 && r.End==Result.None;frame++)
+            {
+                int axis=Pilot.Axis(r);
+                bool tap=r.Charged && r.Pads[r.Last+1].High && r.Speed<threshold;
+                for(int j=0;j<4;j++) r.Step(axis,j==0 && tap);
+            }
+            Require(r.End==Result.Clear && r.Stars==3,"jump tolerance "+(level+1));
+        }
+        Console.WriteLine("Early and late taps cleared all 120 challenge courses");
 
         var run = new Run(0);
         for (int i=0;i<35;i++) run.Step(0,false);
@@ -190,8 +218,19 @@ static class Check
         copy.Load(game.Save());
         Require(copy.Best[0] == 3 && copy.Times[0] == 10 && copy.Unlocked == 1, "save");
         for(int i=1;i<60;i++) copy.Record(i,0,9);
-        Require(copy.Unlocked == 59 && copy.Times[59] == 9, "last course");
-        copy.Start(59);
+        var imported=new Game();
+        imported.Load(copy.Save());
+        Require(imported.Unlocked==60 && imported.World==6 && imported.Best[0]==3 &&
+            imported.Times[59]==9,"legacy save must open stage 61");
+        imported.Accept();
+        Require(imported.Level==60 && imported.Page==Page.Play,"resume stage 61");
+        for(int i=60;i<Course.Count;i++) copy.Record(i,3,18);
+        int last=Course.Count-1;
+        var restored=new Game();
+        restored.Load(copy.Save());
+        Require(restored.Unlocked==last && restored.Times[last]==18 && restored.Best[last]==3,"final save");
+        copy=restored;
+        copy.Start(last);
         while (copy.Page==Page.Play && copy.Run.Time<60)
         {
             Run r=copy.Run;
@@ -200,7 +239,7 @@ static class Check
         Require(copy.Page==Page.Won,"ending");
         copy.Accept();
         Require(copy.Page==Page.Map,"exit last course");
-        copy.Start(59);
+        copy.Start(last);
         foreach (Pad p in copy.Run.Pads) Require(!p.Gone && p.BreakAt==0,"reset fragile");
         Console.WriteLine("Input, fall, pause, retry and progress OK");
     }

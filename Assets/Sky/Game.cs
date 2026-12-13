@@ -77,7 +77,7 @@ namespace Sky
                 case Button.Accept: Accept(); break;
                 case Button.Map: Switch(Page.Map); break;
                 case Button.Home: World=Unlocked/10; Switch(Page.Home); break;
-                case Button.Next: World=Math.Min(5,World+1); break;
+                case Button.Next: World=Math.Min(Course.Worlds-1,World+1); break;
                 case Button.Previous: World=Math.Max(0,World-1); break;
                 case Button.Pause: Back(); break;
                 case Button.Retry: Start(Level); break;

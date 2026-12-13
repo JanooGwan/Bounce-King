@@ -86,7 +86,7 @@ sealed class Painter : IDisposable
 
 sealed class Desktop : Form
 {
-    readonly Game game=new Game();
+    readonly Game game;
     readonly Painter painter;
     FrameClock clock;
     readonly Stopwatch watch=Stopwatch.StartNew();
@@ -98,9 +98,16 @@ sealed class Desktop : Form
     readonly string save=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "BounceKing","sky-v1.txt");
 
-    public Desktop()
+    internal static Game Practice()
     {
+        return new Game { Page=Page.Map,World=6,Unlocked=Course.Count-1 };
+    }
+
+    public Desktop(bool practice=false)
+    {
+        game=practice?Practice():new Game();
         Text="Bounce King   |   ← →   Space   R   Esc";
+        if(practice) Text+="  |  연습 · 저장 안 함";
         FormBorderStyle=FormBorderStyle.FixedSingle;
         MaximizeBox=false;
         StartPosition=FormStartPosition.CenterScreen;
@@ -109,12 +116,15 @@ sealed class Desktop : Form
         zoom=Math.Min(1,(Screen.PrimaryScreen.WorkingArea.Height-66)/960f);
         ClientSize=new Size((int)(540*zoom),(int)(960*zoom));
         painter=new Painter(game);
-        if(File.Exists(save)) game.Load(File.ReadAllText(save));
-        game.Store=delegate(string data)
+        if(!practice)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(save));
-            File.WriteAllText(save,data);
-        };
+            if(File.Exists(save)) game.Load(File.ReadAllText(save));
+            game.Store=delegate(string data)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(save));
+                File.WriteAllText(save,data);
+            };
+        }
         foreach(Cue cue in Enum.GetValues(typeof(Cue))) clips.Add(cue,Clip(cue));
         game.Audio=delegate(Cue cue) { clips[cue].Play(); };
     }
@@ -211,6 +221,10 @@ sealed class Desktop : Form
     static void Main()
     {
         Application.EnableVisualStyles();
+#if PRACTICE
+        Application.Run(new Desktop(true));
+#else
         Application.Run(new Desktop());
+#endif
     }
 }

@@ -20,7 +20,8 @@ namespace Sky
         readonly Game game;
         struct Target { public float X,Y,W,H; public Button Id; }
         readonly List<Target> targets=new List<Target>(16);
-        static readonly string[] Worlds={"새벽 성채","벚꽃 노을","비취 폭포","달빛 탑","오로라 빙하","일식의 제단"};
+        static readonly string[] Worlds={"새벽 성채","벚꽃 노을","비취 폭포","달빛 탑","오로라 빙하","일식의 제단",
+            "바람 언덕","가시 정원","낙엽 다리","초승달 길","얼음 절벽","유성 지대","태양 계단","장미 미로","회오리 숲","한밤의 탑","눈보라 고개","마지막 궤도"};
         static readonly string[] Lines={"dash","dash2","dash3"};
         static readonly string[] Margins={"sun","flower","leaf","moon","snow","planet"};
         static readonly string[] Digits={"0","1","2","3","4","5","6","7","8","9"};
@@ -151,8 +152,8 @@ namespace Sky
             int total=0;
             foreach(int n in game.Best) total+=n;
             Pic("star",77,57,32,32);
-            if(total!=lastTotal) { totalLabel=total+"/180"; lastTotal=total; }
-            Number(totalLabel,150,57,23);
+            if(total!=lastTotal) { totalLabel=total+"/"+(Course.Count*3); lastTotal=total; }
+            Number(totalLabel,164,57,23);
             Icon(Button.Audio,game.Muted?"silent":"sound",478,57,42);
             Pic("logo",280,221,419,226);
             Pic("cloud",106,410,92,47,0.80f);
@@ -178,13 +179,13 @@ namespace Sky
         void Map()
         {
             Pic("highlight",270,62,170,34);
-            Pic(Margins[game.World],396,167,49,47);
+            Pic(Margins[game.World%Margins.Length],396,167,49,47);
             Icon(Button.Home,"left",59,59,36);
             Icon(Button.Audio,game.Muted?"silent":"sound",481,59,36);
             Label("코스 선택",270,60,25);
             Label(Worlds[game.World],262,172,32);
             if(game.World>0) Icon(Button.Previous,"left",66,172,36);
-            if(game.World<5) Icon(Button.Next,"right",474,172,36);
+            if(game.World<Course.Worlds-1) Icon(Button.Next,"right",474,172,36);
             for(int i=0;i<10;i++)
             {
                 int index=game.World*10+i;
@@ -201,7 +202,7 @@ namespace Sky
                 }
             }
             Label("WORLD",237,893,15);
-            Number((game.World+1)+"/6",318,893,19);
+            Number((game.World+1)+"/"+Course.Worlds,330,893,19);
         }
 
         string Hint()
@@ -226,7 +227,7 @@ namespace Sky
             float baseY=734+r.PreviousCamera+(r.Camera-r.PreviousCamera)*t;
             float camera=baseY-734;
             float drift=camera*0.20f;
-            Pic(Margins[game.World],456,(drift+226)%1100-60,80,76,0.41f);
+            Pic(Margins[game.World%Margins.Length],456,(drift+226)%1100-60,80,76,0.41f);
             Pic("cloud",95,(drift+424)%1100-60,104,53,0.43f);
             Pic("plane",457,(drift+753)%1100-60,85,56,0.34f);
             float bx=r.PreviousX+(r.X-r.PreviousX)*t;
@@ -259,8 +260,10 @@ namespace Sky
                 }
             Pic("clean",270,39,540,78);
             Label("STAGE",65,26,15);
-            Label(Digits[(game.Level+1)/10],56,52,24);
-            Label(Digits[(game.Level+1)%10],74,52,24);
+            int stage=game.Level+1;
+            if(stage>=100) Label(Digits[stage/100],47,52,24);
+            Label(Digits[stage/10%10],stage>=100?65:56,52,24);
+            Label(Digits[stage%10],stage>=100?83:74,52,24);
             Stars(r.Stars,168,40,26);
             Timer(r.Time,369,41,24);
             Icon(Button.Pause,"pause",482,41,40);

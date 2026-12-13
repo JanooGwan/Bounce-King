@@ -462,6 +462,8 @@ class Art
         foreach(string key in new[]{"STAGE","WORLD"})
             Label(key,key,26,Blue,"Segoe Print");
         foreach(char c in "0123456789/") Label(c.ToString(),c.ToString(),38,Ink,"Segoe Print");
+        foreach(string s in new[]{"바람 언덕","가시 정원","낙엽 다리","초승달 길","얼음 절벽","유성 지대","태양 계단","장미 미로","회오리 숲","한밤의 탑","눈보라 고개","마지막 궤도"})
+            Label(s,s,28,Ink);
         Begin(".",16,44);
         Fill(Ink,Oval(7,36,5,5));
     }
