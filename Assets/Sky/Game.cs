@@ -1,0 +1,148 @@
+using System;
+using System.Text;
+using System.Globalization;
+
+namespace Sky
+{
+    public enum Page { Home, Map, Play, Pause, Lost, Won }
+    public enum Button { None, Accept, Map, Home, Previous, Next, Retry, Pause, Audio, Left, Right, Jump, Stage }
+
+    public sealed class Game
+    {
+        public Page Page;
+        public Run Run;
+        public readonly int[] Best = new int[Course.Count];
+        public readonly float[] Times = new float[Course.Count];
+        public int Level, World, Unlocked;
+        public bool Muted, Left, Right;
+        public Action<Cue> Audio;
+        public Action<string> Store;
+        public float Clock;
+        float accumulator;
+        bool jump;
+
+        public void Start(int index)
+        {
+            if (index < 0 || index > Unlocked) return;
+            World = index/10;
+            Level = index;
+            Run = new Run(index);
+            Run.Sound = Play;
+            accumulator = 0;
+            Switch(Page.Play);
+        }
+
+        void Switch(Page page)
+        {
+            Page = page;
+            Left = Right = jump = false;
+        }
+
+        void Play(Cue cue) { if (!Muted && Audio != null) Audio(cue); }
+
+        public void Back()
+        {
+            if (Page == Page.Play) Switch(Page.Pause);
+            else if (Page == Page.Pause) Switch(Page.Play);
+            else if (Page == Page.Map) { World=Unlocked/10; Switch(Page.Home); }
+            else if (Page != Page.Home) Switch(Page.Map);
+        }
+
+        public void Accept()
+        {
+            switch (Page)
+            {
+                case Page.Home: Start(Unlocked); break;
+                case Page.Map: Start(Math.Min(World*10+9,Unlocked)); break;
+                case Page.Pause: Back(); break;
+                case Page.Lost: Start(Level); break;
+                case Page.Won:
+                    if (Level+1 < Course.Count) Start(Level+1);
+                    else Switch(Page.Map);
+                    break;
+                case Page.Play: jump=true; break;
+            }
+        }
+
+        public void Press(Button id)
+        {
+            if (id == Button.None) return;
+            if (id >= Button.Stage) { Start(World*10+(int)id-(int)Button.Stage); return; }
+            if (id != Button.Jump && id != Button.Left && id != Button.Right) Play(Cue.Tap);
+            switch (id)
+            {
+                case Button.Accept: Accept(); break;
+                case Button.Map: Switch(Page.Map); break;
+                case Button.Home: World=Unlocked/10; Switch(Page.Home); break;
+                case Button.Next: World=Math.Min(5,World+1); break;
+                case Button.Previous: World=Math.Max(0,World-1); break;
+                case Button.Pause: Back(); break;
+                case Button.Retry: Start(Level); break;
+                case Button.Jump: jump=true; break;
+                case Button.Audio: Muted=!Muted; Persist(); break;
+            }
+        }
+
+        public void Tick(float seconds, int axis, bool tap)
+        {
+            Clock += seconds;
+            if (Page != Page.Play) return;
+            Left = axis < 0;
+            Right = axis > 0;
+            jump |= tap;
+            accumulator += Math.Min(seconds,0.1f);
+            while (accumulator >= Run.Dt)
+            {
+                accumulator -= Run.Dt;
+                Run.Step(axis,jump);
+                jump=false;
+                if (Run.End == Result.None) continue;
+                if (Run.End == Result.Clear)
+                {
+                    Switch(Page.Won);
+                    Record(Level,Run.Stars,Run.Time);
+                }
+                else Switch(Page.Lost);
+                break;
+            }
+        }
+
+        public void Record(int index, int stars, float time)
+        {
+            Best[index]=Math.Max(Best[index],stars);
+            Times[index]=Times[index] == 0 ? time : Math.Min(Times[index],time);
+            Unlocked=Math.Min(Course.Count-1,Math.Max(Unlocked,index+1));
+            Persist();
+        }
+
+        void Persist() { if (Store != null) Store(Save()); }
+
+        public string Save()
+        {
+            var data = new StringBuilder(Muted ? "1" : "0");
+            for (int i=0; i<Times.Length && Times[i]>0; i++)
+                data.Append("|").Append(Best[i]).Append(",").Append(Times[i].ToString("R", CultureInfo.InvariantCulture));
+            return data.ToString();
+        }
+
+        public void Load(string data)
+        {
+            if (String.IsNullOrEmpty(data)) return;
+            string[] entries=data.Split('|');
+            Muted=entries[0]=="1";
+            for(int i=1; i<entries.Length && i<=Course.Count; i++)
+            {
+                string[] pair=entries[i].Split(',');
+                int stars;
+                float time;
+                if(pair.Length!=2 || !int.TryParse(pair[0],out stars) || stars<0 || stars>3 ||
+                    !float.TryParse(pair[1],NumberStyles.Float,CultureInfo.InvariantCulture,out time) ||
+                    !(time>0 && time<float.MaxValue)) break;
+                Best[i-1]=stars;
+                Times[i-1]=time;
+                Unlocked=Math.Min(Course.Count-1,i);
+            }
+            World=Unlocked/10;
+        }
+    }
+}
