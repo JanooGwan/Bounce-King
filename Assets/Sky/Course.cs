@@ -12,6 +12,11 @@ namespace Sky
         public float BreakAt;
         public float Travel=42;
         public double Rate=2.4;
+        internal float FerryX(float time,int index)
+        {
+            return Origin+Travel*(float)Math.Sin(time*Rate+index);
+        }
+
         internal void Reset(int index,int count)
         {
             X=Origin;

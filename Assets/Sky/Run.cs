@@ -45,7 +45,7 @@ namespace Sky
         }
 
         // Pads are ordered by height and the camera can only climb. Include
-        // the render range (-306..779) plus one step of interpolation slack.
+        // the base 16:9 render range (-306..779) plus one step of interpolation slack.
         // A falling ball is out at camera - 262, before any pad is retired.
         void AdvanceWindow()
         {
@@ -105,7 +105,7 @@ namespace Sky
             {
                 Pad p = Pads[i];
                 if (p.Gone) continue;
-                if (p.Kind == Kind.Ferry) p.X = p.Origin + p.Travel*(float)Math.Sin(Time*p.Rate + i);
+                if (p.Kind == Kind.Ferry) p.X = p.FerryX(Time,i);
                 if (p.BreakAt > 0 && Time >= p.BreakAt) { p.Gone = true; continue; }
                 float dx = X-p.X, dy = Y-p.Y;
                 if (p.Kind == Kind.Thorns && dy > -34 && dy < 27 &&

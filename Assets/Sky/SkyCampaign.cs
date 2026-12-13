@@ -19,7 +19,7 @@ namespace Sky
         bool dirty=true;
         AudioSource speaker;
         View view;
-        Rect bounds;
+        float leftEdge;
         float scale;
 
         void Awake()
@@ -78,18 +78,16 @@ namespace Sky
             screenHeight=height;
             previousSafe=safe;
             dirty=true;
-            scale=Mathf.Min(safe.width/540,safe.height/960);
+            scale=view.Fit(safe.width,safe.height,height-safe.yMax,safe.yMin);
             if(scale<=0) { scale=1; return; }
+            leftEdge=safe.center.x-270*scale;
             eye.orthographicSize=height/(2*scale);
-            eye.transform.position=new Vector3(270+(width*0.5f-safe.center.x)/scale,
-                -480+(height*0.5f-safe.center.y)/scale,-1100);
-            bounds=new Rect(safe.center.x-270*scale,height-safe.center.y-480*scale,
-                540*scale,960*scale);
+            eye.transform.position=new Vector3((width*0.5f-leftEdge)/scale,-eye.orthographicSize,-1100);
         }
 
         void Pointer(Vector2 position,bool down,ref bool left,ref bool right)
         {
-            Button b=view.Hit((position.x-bounds.x)/scale,(Screen.height-position.y-bounds.y)/scale);
+            Button b=view.Hit((position.x-leftEdge)/scale,(screenHeight-position.y)/scale);
             if(b==Button.Left) left=true;
             else if(b==Button.Right) right=true;
             else if(down) game.Press(b);

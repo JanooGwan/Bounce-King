@@ -41,9 +41,71 @@ class Smoke
         Console.WriteLine("Desktop clock pause, resume and shutdown OK");
     }
 
+    static void CheckTallScreen()
+    {
+        var game=new Game { Unlocked=5 };
+        using(var painter=new Painter(game))
+        using(var frame=new Bitmap(720,1600))
+        using(var surface=Graphics.FromImage(frame))
+        {
+            var view=painter.View;
+            // Physical pixels, including the camera cutout and gesture strip.
+            float scale=view.Fit(720,1516,64,20);
+            Action<string> draw=delegate(string name)
+            {
+                surface.Clear(Color.Transparent);
+                painter.Draw(surface,scale);
+                for(int y=1;y<1599;y++)
+                    if(frame.GetPixel(350,y).A<220) throw new Exception(name+" gap at "+y);
+                frame.Save("Builds/tall-"+name+".png",ImageFormat.Png);
+            };
+            Action<int,int,Button> hit=delegate(int x,int y,Button button)
+            {
+                if(view.Hit(x/scale,y/scale)!=button) throw new Exception("Tall touch "+button);
+            };
+            draw("home");
+            hit(637,140,Button.Audio);
+            game.Press(Button.Map);
+            draw("map");
+            hit(504,896,Button.Stage+5);
+            game.Start(5);
+            draw("play");
+            hit(643,119,Button.Pause);
+            hit(119,1475,Button.Left);
+            hit(296,1475,Button.Right);
+            hit(599,1475,Button.Jump);
+            hit(119,1238,Button.Jump);
+            hit(250,27,Button.None);
+            hit(250,1598,Button.None);
+            game.Back();
+            draw("pause");
+            hit(360,955,Button.Accept);
+            game.Accept();
+            for(int i=0;i<7200 && game.Page==Page.Play;i++)
+                game.Tick(Run.Dt,Pilot.Axis(game.Run),Pilot.Tap(game.Run));
+            if(game.Page!=Page.Won) throw new Exception("Tall finish");
+            draw("won");
+            hit(360,955,Button.Accept);
+            hit(238,1069,Button.Retry);
+            hit(482,1069,Button.Map);
+            if(frame.GetPixel(300,8).R>235 || frame.GetPixel(300,1590).R>235)
+                throw new Exception("Result shade must extend to screen edges");
+            game.Start(5);
+            scale=view.Fit(720,1600,0,0);
+            draw("full");
+            hit(119,1495,Button.Left);
+            view.Fit(540,960,0,0);
+            painter.Draw(surface,1);
+            if(view.Hit(89,881)!=Button.Left || view.Hit(89,1121)!=Button.None)
+                throw new Exception("Reset portrait layout");
+        }
+        Console.WriteLine("20:9 paper, safe areas, controls, overlay and resize OK");
+    }
+
     static void Verify()
     {
         CheckClock();
+        CheckTallScreen();
         using(var frame=new Bitmap(540,960))
         using(var graphics=Graphics.FromImage(frame))
         {

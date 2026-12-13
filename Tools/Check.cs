@@ -64,12 +64,18 @@ static class Check
                 Require(w>0 && h>0 && alpha>=0 && alpha<=1,"invalid draw");
                 if(session.Run!=null && src.Equals(regions[session.Run.Charged?"ball":"spent"])) ball=true;
             });
-            view.Draw();
-            view.MaskEdges();
-            Require(count<=128 && count>4,"ink batch limit");
-            if(session.Page==Page.Play) Require(ball,"missing player");
-            peak=Math.Max(peak,count);
-            samples++;
+            for(int layout=0;layout<2;layout++)
+            {
+                count=0;
+                ball=false;
+                if(layout==1) view.Fit(1080,2412,72,36); // 21:9 with safe insets
+                view.Draw();
+                view.MaskEdges();
+                Require(count<=128 && count>4,"ink batch limit");
+                if(session.Page==Page.Play) Require(ball,"missing player");
+                peak=Math.Max(peak,count);
+                samples++;
+            }
         };
         sample(new Game());
         var drawing=new Game();
