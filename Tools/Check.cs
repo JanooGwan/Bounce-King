@@ -54,6 +54,8 @@ static class Check
         }
         foreach(string key in new[]{"paper","ball","spent","dash","slab","fragile","flag","spikes"})
             Require(regions.ContainsKey(key),"missing sketch "+key);
+        try { PhoneCheck.Verify(index,regions); }
+        catch(Exception e) { Require(false,e.Message); }
         Action<Game> sample=delegate(Game session)
         {
             int count=0;
@@ -64,13 +66,14 @@ static class Check
                 Require(w>0 && h>0 && alpha>=0 && alpha<=1,"invalid draw");
                 if(session.Run!=null && src.Equals(regions[session.Run.Charged?"ball":"spent"])) ball=true;
             });
-            for(int layout=0;layout<2;layout++)
+            for(int layout=0;layout<4;layout++)
             {
                 count=0;
                 ball=false;
-                if(layout==1) view.Fit(1080,2412,72,36); // 21:9 with safe insets
+                if(layout==1) view.Fit(1080,2412,72,36);
+                if(layout==2) view.Fit(904,2316,0,0);
+                if(layout==3) view.Fit(2012,2012,84,56,44,20);
                 view.Draw();
-                view.MaskEdges();
                 Require(count<=128 && count>4,"ink batch limit");
                 if(session.Page==Page.Play) Require(ball,"missing player");
                 peak=Math.Max(peak,count);

@@ -123,7 +123,6 @@ namespace Sky
         {
             count=0;
             view.Draw();
-            view.MaskEdges();
             ui.Upload(quads,count*4);
         }
 

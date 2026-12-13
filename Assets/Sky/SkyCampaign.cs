@@ -19,7 +19,6 @@ namespace Sky
         bool dirty=true;
         AudioSource speaker;
         View view;
-        float leftEdge;
         float scale;
 
         void Awake()
@@ -42,7 +41,6 @@ namespace Sky
             game.Load(PlayerPrefs.GetString(SaveKey,""));
             game.Store=Save;
             Fit();
-            temple.Draw();
             speaker=gameObject.AddComponent<AudioSource>();
             foreach(Cue cue in Enum.GetValues(typeof(Cue)))
             {
@@ -69,25 +67,28 @@ namespace Sky
             foreach(AudioClip clip in clips) if(clip) Destroy(clip);
         }
 
-        void Fit()
+        bool Fit()
         {
             int width=Screen.width, height=Screen.height;
             Rect safe=Screen.safeArea;
-            if(width==screenWidth && height==screenHeight && safe==previousSafe) return;
+            if(width<=0 || height<=0 || safe.width<=0 || safe.height<=0) return false;
+            if(width==screenWidth && height==screenHeight && safe==previousSafe) return true;
             screenWidth=width;
             screenHeight=height;
             previousSafe=safe;
             dirty=true;
-            scale=view.Fit(safe.width,safe.height,height-safe.yMax,safe.yMin);
-            if(scale<=0) { scale=1; return; }
-            leftEdge=safe.center.x-270*scale;
+            scale=view.Fit(safe.width,safe.height,height-safe.yMax,safe.yMin,safe.xMin,width-safe.xMax);
             eye.orthographicSize=height/(2*scale);
-            eye.transform.position=new Vector3((width*0.5f-leftEdge)/scale,-eye.orthographicSize,-1100);
+            eye.transform.position=new Vector3(width/(2*scale),-eye.orthographicSize,-1100);
+            // Folding can change the safe rectangle between two touches.
+            // Refresh the targets before this frame reads input.
+            temple.Draw();
+            return true;
         }
 
         void Pointer(Vector2 position,bool down,ref bool left,ref bool right)
         {
-            Button b=view.Hit((position.x-leftEdge)/scale,(screenHeight-position.y)/scale);
+            Button b=view.Hit(position.x/scale,(screenHeight-position.y)/scale);
             if(b==Button.Left) left=true;
             else if(b==Button.Right) right=true;
             else if(down) game.Press(b);
@@ -95,7 +96,7 @@ namespace Sky
 
         void Update()
         {
-            Fit();
+            if(!Fit()) return;
             Page last=game.Page;
             int world=game.World;
             bool muted=game.Muted;

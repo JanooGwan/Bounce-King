@@ -14,7 +14,7 @@ try {
         if ($LASTEXITCODE) { throw "Atlas generation failed" }
     }
     $core=Get-ChildItem Assets\Sky\*.cs -Exclude SkyCampaign.cs,UnityTemple.cs | Select-Object -ExpandProperty FullName
-    Build-Target /out:Builds\Check.exe Tools\Check.cs Tools\Pilot.cs @core
+    Build-Target /out:Builds\Check.exe Tools\Check.cs Tools\PhoneCheck.cs Tools\Pilot.cs @core
     & .\Builds\Check.exe
     if ($LASTEXITCODE) { throw "Gameplay checks failed" }
 

@@ -32,15 +32,21 @@ namespace Sky
             for(int i=0;i<numbers.Length;i++) numbers[i]=(i+1)+"/"+Course.Worlds;
             return numbers;
         }
-        // Art stays in 540-wide units. UI coordinates start at the safe top,
-        // but the paper and result shade extend to both physical screen edges.
+        // Keep the 540-unit course centered inside the safe rectangle.
+        // side is usable thumb space on each side of the course. origin is
+        // the physical offset of lane zero, including any asymmetric inset.
         float top, bottom, height=960;
+        float side, origin, pageWidth=540;
         float Extra { get { return height-960; } }
 
-        public float Fit(float safeWidth,float safeHeight,float topPixels,float bottomPixels)
+        public float Fit(float safeWidth,float safeHeight,float topPixels,float bottomPixels,
+            float leftPixels=0,float rightPixels=0)
         {
             float scale=Math.Min(safeWidth/540,safeHeight/960);
             if(scale<=0) return 0;
+            side=Math.Max(0,(safeWidth-540*scale)/(2*scale));
+            origin=side+leftPixels/scale;
+            pageWidth=540+2*side+(leftPixels+rightPixels)/scale;
             height=Math.Max(960,safeHeight/scale);
             top=topPixels/scale;
             bottom=bottomPixels/scale;
@@ -64,8 +70,9 @@ namespace Sky
 
         public Button Hit(float x,float y)
         {
+            x-=origin;
             y-=top;
-            if(x<0 || x>=540 || y<0 || y>=height) return Button.None;
+            if(x< -side || x>=540+side || y<0 || y>=height) return Button.None;
             foreach(Target t in targets)
                 if(Math.Abs(t.X-x)<=t.W/2 && Math.Abs(t.Y-y)<=t.H/2) return t.Id;
             return game.Page==Page.Play ? Button.Jump : Button.None;
@@ -78,7 +85,7 @@ namespace Sky
 
         void Pic(string key,float x,float y,float w,float h,float alpha=1)
         {
-            blit(sprites[key],x-w/2,top+y-h/2,w,h,alpha);
+            blit(sprites[key],origin+x-w/2,top+y-h/2,w,h,alpha);
         }
 
         void Label(string key,float x,float y,float height)
@@ -161,9 +168,9 @@ namespace Sky
             // Overlap the filtered edges at fractional phone scales.
             float tileHeight=height>960 || top+bottom>0 ? 482 : 481;
             for(float edge=offset;edge<height+bottom;edge+=480)
-                Pic("paper",270,edge+240,540,tileHeight);
+                Paper(edge+240,tileHeight);
             for(float edge=offset;edge> -top;edge-=480)
-                Pic("paper",270,edge-240,540,tileHeight);
+                Paper(edge-240,tileHeight);
             if(game.Page==Page.Home) Home();
             else if(game.Page==Page.Map) Map();
             else
@@ -173,22 +180,27 @@ namespace Sky
             }
         }
 
-        public void MaskEdges()
+        void Paper(float y,float h)
         {
-            // Keep the sides of a wider window outside the playable lanes.
-            float full=top+height+bottom;
-            Pic("clean",-270,full/2-top,540,full);
-            Pic("clean",810,full/2-top,540,full);
+            // Keep the holes and red margin at their original size. Continue
+            // the blue ruling with a strip sampled beyond the binding.
+            Region paper=sprites["paper"];
+            float row=top+y-h/2;
+            blit(paper,0,row,540,h,1);
+            if(pageWidth<=540) return;
+            float extra=pageWidth-540+2;
+            int strip=Math.Min(paper.W-66,Math.Max(3,(int)Math.Ceiling(extra)));
+            blit(new Region(paper.X+64,paper.Y,strip,paper.H),538,row,extra,h,1);
         }
 
         void Home()
         {
             int total=0;
             foreach(int n in game.Best) total+=n;
-            Pic("star",77,57,32,32);
+            Pic("star",77-side,57,32,32);
             if(total!=lastTotal) { totalLabel=total+"/"+(Course.Count*3); lastTotal=total; }
-            Number(totalLabel,164,57,23);
-            Icon(Button.Audio,game.Muted?"silent":"sound",478,57,42);
+            Number(totalLabel,164-side,57,23);
+            Icon(Button.Audio,game.Muted?"silent":"sound",478+side,57,42);
             float middle=Extra*0.5f;
             Pic("logo",280,221+Extra*0.23f,419,226);
             Pic("cloud",106,410+middle,92,47,0.80f);
@@ -216,8 +228,8 @@ namespace Sky
             float title=172+Extra*0.18f;
             Pic("highlight",270,62,170,34);
             Pic(Margins[game.World%Margins.Length],396,title-5,49,47);
-            Icon(Button.Home,"left",59,59,36);
-            Icon(Button.Audio,game.Muted?"silent":"sound",481,59,36);
+            Icon(Button.Home,"left",59-side,59,36);
+            Icon(Button.Audio,game.Muted?"silent":"sound",481+side,59,36);
             Label("코스 선택",270,60,25);
             Label(Worlds[game.World],262,title,32);
             if(game.World>0) Icon(Button.Previous,"left",66,title,36);
@@ -266,9 +278,15 @@ namespace Sky
             float baseY=height+bottom-226+camera;
             float cycle=height+bottom+140;
             float drift=camera*0.20f;
-            Pic(Margins[game.World%Margins.Length],456,(drift+226)%cycle-60,80,76,0.41f);
-            Pic("cloud",95,(drift+424)%cycle-60,104,53,0.43f);
-            Pic("plane",457,(drift+753)%cycle-60,85,56,0.34f);
+            if(side>54)
+            {
+                // Pencil rules mark the unchanged bounce limits on open folds.
+                Pic("red",0,height/2,1.5f,height+2*bottom,0.31f);
+                Pic("red",540,height/2,1.5f,height+2*bottom,0.31f);
+            }
+            Pic(Margins[game.World%Margins.Length],456+side,(drift+226)%cycle-60,80,76,0.41f);
+            Pic("cloud",95-side,(drift+424)%cycle-60,104,53,0.43f);
+            Pic("plane",457+side,(drift+753)%cycle-60,85,56,0.34f);
             float bx=r.PreviousX+(r.X-r.PreviousX)*t;
             float by=baseY-r.PreviousY-(r.Y-r.PreviousY)*t-Run.Radius;
             for(int i=r.FirstPad;i<r.Pads.Length;i++)
@@ -301,18 +319,18 @@ namespace Sky
                     float radius=23+burst*40;
                     Pic("spark",bx+(float)Math.Cos(angle)*radius,by+(float)Math.Sin(angle)*radius,12,14);
                 }
-            Pic("clean",270,(78-top)/2,540,78+top);
-            Label("STAGE",65,26,15);
+            Pic("clean",pageWidth/2-origin,(78-top)/2,pageWidth,78+top);
+            Label("STAGE",65-side,26,15);
             int stage=game.Level+1;
-            if(stage>=100) Label(Digits[stage/100],47,52,24);
-            Label(Digits[stage/10%10],stage>=100?65:56,52,24);
-            Label(Digits[stage%10],stage>=100?83:74,52,24);
-            Stars(r.Stars,168,40,26);
-            Timer(r.Time,369,41,24);
-            Icon(Button.Pause,"pause",482,41,40);
-            Pic("faint",270,78,540,2);
+            if(stage>=100) Label(Digits[stage/100],47-side,52,24);
+            Label(Digits[stage/10%10],(stage>=100?65:56)-side,52,24);
+            Label(Digits[stage%10],(stage>=100?83:74)-side,52,24);
+            Stars(r.Stars,168-side,40,26);
+            Timer(r.Time,369+side,41,24);
+            Icon(Button.Pause,"pause",482+side,41,40);
+            Pic("faint",pageWidth/2-origin,78,pageWidth,2);
             float progress=Math.Max(0,Math.Min(1,r.Y/r.Pads[r.Pads.Length-1].Y));
-            if(progress>0) Pic("red",270*progress,78,540*progress,3);
+            if(progress>0) Pic("red",pageWidth*progress/2-origin,78,pageWidth*progress,3);
             if(r.Last<2 && (r.Time<7 || (game.Level==0 && r.Last==1)) && r.Y>=r.Camera)
             {
                 string hint=Hint();
@@ -326,15 +344,15 @@ namespace Sky
 
             float controls=height-79;
             float opacity=baseY-r.Y>controls-63?0.38f:0.98f;
-            Pic(game.Left?"down":"control",89,controls,96,96,opacity);
-            Pic(game.Right?"down":"control",222,controls,96,96,opacity);
-            Pic("left",89,controls,43,43);
-            Pic("right",222,controls,43,43);
-            Pic(r.Charged?"jump":"down",449,controls,96,96,opacity);
-            Pic("up",449,controls,43,43);
-            Area(Button.Left,89,controls,132,112);
-            Area(Button.Right,222,controls,132,112);
-            Area(Button.Jump,449,controls,150,112);
+            Pic(game.Left?"down":"control",89-side,controls,96,96,opacity);
+            Pic(game.Right?"down":"control",222-side,controls,96,96,opacity);
+            Pic("left",89-side,controls,43,43);
+            Pic("right",222-side,controls,43,43);
+            Pic(r.Charged?"jump":"down",449+side,controls,96,96,opacity);
+            Pic("up",449+side,controls,43,43);
+            Area(Button.Left,89-side,controls,132,112);
+            Area(Button.Right,222-side,controls,132,112);
+            Area(Button.Jump,449+side,controls,150,112);
         }
 
         void Overlay(Run r)
@@ -342,7 +360,7 @@ namespace Sky
             targets.Clear();
             float full=top+height+bottom;
             float center=height/2;
-            Pic("ink",270,full/2-top,540,full,0.28f);
+            Pic("ink",pageWidth/2-origin,full/2-top,pageWidth,full,0.28f);
             Pic("modal",270,center,442,524);
             bool won=game.Page==Page.Won, paused=game.Page==Page.Pause;
             bool final=won && game.Level==Course.Count-1;
